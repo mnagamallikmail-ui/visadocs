@@ -85,38 +85,12 @@ public class AuthController {
                 ? loginRequest.getUsername().trim()
                 : (loginRequest.getEmail() != null ? loginRequest.getEmail().trim() : "");
 
-        // 1. Account Lockout Verification
-        Optional<User> existingUserOpt = userRepository.findByUsernameIgnoreCase(loginIdentifier)
-                .or(() -> userRepository.findByEmailLookup(loginIdentifier));
-
-        if (existingUserOpt.isPresent()) {
-            User existing = existingUserOpt.get();
-            if (existing.getLockoutUntil() != null && existing.getLockoutUntil().isAfter(java.time.LocalDateTime.now())) {
-                return ResponseEntity.status(423).body(java.util.Map.of(
-                        "error", "Account locked due to consecutive failed authentication attempts.",
-                        "lockoutUntil", existing.getLockoutUntil().toString()
-                ));
-            }
-        }
-
+        // 1. Account Lockout Verification (temporarily disabled)
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(loginIdentifier, loginRequest.getPassword()));
         } catch (BadCredentialsException e) {
-            if (existingUserOpt.isPresent()) {
-                User u = existingUserOpt.get();
-                int attempts = u.getFailedLoginAttempts() + 1;
-                u.setFailedLoginAttempts(attempts);
-                if (attempts >= 5) {
-                    u.setLockoutUntil(java.time.LocalDateTime.now().plusMinutes(15));
-                    userRepository.save(u);
-                    return ResponseEntity.status(423).body(java.util.Map.of(
-                            "error", "Account has been locked for 15 minutes due to 5 consecutive failed login attempts."
-                    ));
-                }
-                userRepository.save(u);
-            }
             return ResponseEntity.status(401).body(java.util.Map.of("error", "Invalid username or password"));
         }
 
