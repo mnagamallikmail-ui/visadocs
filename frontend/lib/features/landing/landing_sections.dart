@@ -882,16 +882,27 @@ class _HeroSectionState extends State<HeroSection> {
         // [20px spacing]
         const SizedBox(height: gapBadgesToCta),
 
-        // 6. CTA Buttons (Equal 48px height, perfectly aligned, interactive hover)
-        Wrap(
-          spacing: 14,
-          runSpacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            _HeroPrimaryButton(isCompact: isCompactDesktop),
-            _HeroPhonePill(isCompact: isCompactDesktop),
-          ],
-        ),
+        // 6. CTA Buttons (Equal 48px height, side-by-side on >=1100px desktop, stacked on <1100px tablet/mobile)
+        if (screenW >= LandingTheme.desktopBreakpoint)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Flexible(child: _HeroPrimaryButton(isCompact: isCompactDesktop)),
+              const SizedBox(width: 18),
+              Flexible(child: _HeroPhonePill(isCompact: isCompactDesktop)),
+            ],
+          )
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _HeroPrimaryButton(isCompact: isCompactDesktop),
+              const SizedBox(height: 12),
+              _HeroPhonePill(isCompact: isCompactDesktop),
+            ],
+          ),
 
         // CTA Reassurance Strip
         const SizedBox(height: 14),
@@ -1106,7 +1117,7 @@ class _HeroPhonePillState extends State<_HeroPhonePill> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'Advisory Desk: +91 85008 80333',
+                  'Talk to a Valuation Expert',
                   style: GoogleFonts.montserrat(
                     fontSize: widget.isCompact ? 13.5 : 14.5,
                     fontWeight: FontWeight.w600,
