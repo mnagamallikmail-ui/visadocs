@@ -1,0 +1,303 @@
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import '../models/doc_intel_models.dart';
+import '../services/doc_intel_api_service.dart';
+
+/// Standalone ChangeNotifier managing Document Intelligence overlays,
+/// source-evidence state, and explicit confirmation calls.
+///
+/// STRICT ISOLATION:
+/// - Never writes unverified values into DocumentWorkspaceModel.values,
+///   _deltaValues, IndexedDB, or WorkspaceAutosaveQueue.
+/// - All methods are safe no-ops when [enabled] is false.
+class DocIntelFieldOverlayController extends ChangeNotifier {
+  final int orderId;
+  final DocIntelApiService _api;
+  final bool enabled;
+
+  int _workspaceRevision;
+  List<DocIntelDocumentSummary> _documents = const [];
+  List<DocIntelCandidate> _candidates = const [];
+  String? _selectedFieldKey;
+  int? _pendingCandidateId;
+  Uint8List? _pageImageBytes;
+  bool _isLoadingPageImage = false;
+  String? _pageImageError;
+  String? _errorMessage;
+  String? _statusMessage;
+  bool _isLoading = false;
+  bool _isUploading = false;
+  int? _busyDocId;
+  bool _disposed = false;
+
+  DocIntelFieldOverlayController({
+    required this.orderId,
+    required int workspaceRevision,
+    required this.enabled,
+    DocIntelApiService? apiService,
+  })  : _workspaceRevision = workspaceRevision,
+        _api = apiService ?? DocIntelApiService();
+
+  int get workspaceRevision => _workspaceRevision;
+  List<DocIntelDocumentSummary> get documents => _documents;
+  List<DocIntelCandidate> get candidates => _candidates;
+  String? get selectedFieldKey => _selectedFieldKey;
+  int? get pendingCandidateId => _pendingCandidateId;
+  Uint8List? get pageImageBytes => _pageImageBytes;
+  bool get isLoadingPageImage => _isLoadingPageImage;
+  String? get pageImageError => _pageImageError;
+  String? get errorMessage => _errorMessage;
+  String? get statusMessage => _statusMessage;
+  bool get isLoading => _isLoading;
+  bool get isUploading => _isUploading;
+  int? get busyDocId => _busyDocId;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  static String canonicalKey(String rawKey) => rawKey.trim().toUpperCase();
+
+  void syncWorkspaceRevision(int serverRevision) {
+    if (serverRevision > _workspaceRevision) {
+      _workspaceRevision = serverRevision;
+    }
+  }
+
+  /// Exact canonical field-key match only (never fuzzy matching).
+  List<DocIntelCandidate> candidatesForField(String fieldKey) {
+    if (!enabled) return const [];
+    final key = canonicalKey(fieldKey);
+    if (key.isEmpty) return const [];
+    return _candidates.where((c) => canonicalKey(c.fieldKey) == key).toList(growable: false);
+  }
+
+  List<DocIntelCandidate> actionableCandidatesForField(String fieldKey) {
+    if (!enabled) return const [];
+    return candidatesForField(fieldKey).where((c) => c.isActionable).toList(growable: false);
+  }
+
+  bool hasCandidatesForField(String fieldKey) => candidatesForField(fieldKey).isNotEmpty;
+
+  Future<void> refresh() async {
+    if (!enabled || _isLoading) return;
+    _isLoading = true;
+    _errorMessage = null;
+    _safeNotify();
+    try {
+      final results = await Future.wait([
+        _api.listDocuments(orderId),
+        _api.listCandidates(orderId),
+      ]);
+      _documents = results[0] as List<DocIntelDocumentSummary>;
+      _candidates = results[1] as List<DocIntelCandidate>;
+    } catch (e) {
+      _errorMessage = e.toString();
+    } finally {
+      _isLoading = false;
+    }
+    _safeNotify();
+  }
+
+  Future<bool> uploadDocument({required String filename, required Uint8List bytes}) async {
+    if (!enabled || _isUploading) return false;
+    _isUploading = true;
+    _errorMessage = null;
+    _statusMessage = null;
+    _safeNotify();
+    try {
+      final uploaded = await _api.uploadDocument(orderId: orderId, filename: filename, bytes: bytes);
+      _statusMessage = 'Uploaded ${uploaded.length} document(s) (DORMANT — click Process to run OCR).';
+      _isUploading = false;
+      await refresh();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      _isUploading = false;
+      _safeNotify();
+      return false;
+    }
+  }
+
+  Future<bool> processDocument(int documentId, {String? langHint}) async {
+    if (!enabled || _busyDocId != null) return false;
+    _busyDocId = documentId;
+    _errorMessage = null;
+    _statusMessage = null;
+    _safeNotify();
+    try {
+      final job = await _api.processDocument(orderId: orderId, documentId: documentId, langHint: langHint);
+      _statusMessage = 'Doc #$documentId: ${job.status} (pages: ${job.pagesPersisted}, candidates: ${job.candidatesCreated})';
+      _busyDocId = null;
+      await refresh();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      _busyDocId = null;
+      _safeNotify();
+      return false;
+    }
+  }
+
+  Future<bool> cancelDocumentJob(int documentId) async {
+    if (!enabled || _busyDocId != null) return false;
+    _busyDocId = documentId;
+    _errorMessage = null;
+    _safeNotify();
+    try {
+      final job = await _api.cancelDocumentJob(orderId: orderId, documentId: documentId);
+      _statusMessage = 'Doc #$documentId: ${job.status}';
+      _busyDocId = null;
+      await refresh();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      _busyDocId = null;
+      _safeNotify();
+      return false;
+    }
+  }
+
+  Future<void> selectField(String fieldKey) async {
+    if (!enabled) return;
+    final key = canonicalKey(fieldKey);
+    final fieldCands = candidatesForField(key);
+    if (fieldCands.isEmpty) return;
+
+    _selectedFieldKey = key;
+    _pageImageBytes = null;
+    _pageImageError = null;
+    _errorMessage = null;
+    final first = fieldCands.first;
+    _isLoadingPageImage = first.pageNumber != null;
+    notifyListeners();
+
+    if (first.pageNumber == null) return;
+    try {
+      final bytes = await _api.fetchPageImageBytes(
+        orderId: orderId,
+        documentId: first.documentId,
+        pageNumber: first.pageNumber!,
+      );
+      if (_selectedFieldKey != key) return;
+      _pageImageBytes = bytes;
+      _isLoadingPageImage = false;
+    } on DocIntelApiException catch (e) {
+      if (_selectedFieldKey != key) return;
+      _isLoadingPageImage = false;
+      _pageImageError = e.isUnprocessable
+          ? 'Text/Metadata Evidence Only — Page ${first.pageNumber}'
+              '${first.paragraphIndex != null ? ', Paragraph ${first.paragraphIndex! + 1}' : ''} '
+              '(DOC/DOCX page preview unavailable; no highlight drawn)'
+          : e.message;
+    } catch (e) {
+      if (_selectedFieldKey != key) return;
+      _isLoadingPageImage = false;
+      _pageImageError = 'Page image unavailable: $e';
+    }
+    notifyListeners();
+  }
+
+  void clearSelection() {
+    _selectedFieldKey = null;
+    _pageImageBytes = null;
+    _pageImageError = null;
+    notifyListeners();
+  }
+
+  Future<bool> confirmCandidate(DocIntelCandidate candidate, String adoptedEnglishValue) async {
+    if (!enabled || _pendingCandidateId != null) return false;
+    _pendingCandidateId = candidate.id;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final resp = await _api.confirmCandidate(
+        orderId: orderId,
+        candidateId: candidate.id,
+        expectedCandidateVersion: candidate.version,
+        expectedWorkspaceRevision: _workspaceRevision,
+        adoptedEnglishValue: adoptedEnglishValue,
+      );
+      _workspaceRevision = resp.workspaceRevision;
+      _statusMessage = 'Confirmed ${candidate.fieldKey} (rev ${resp.workspaceRevision}).';
+      await refresh();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    } finally {
+      _pendingCandidateId = null;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> rejectCandidate(DocIntelCandidate candidate) async {
+    if (!enabled || _pendingCandidateId != null) return false;
+    _pendingCandidateId = candidate.id;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      await _api.rejectCandidate(
+        orderId: orderId,
+        candidateId: candidate.id,
+        expectedCandidateVersion: candidate.version,
+      );
+      await refresh();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    } finally {
+      _pendingCandidateId = null;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> reopenCandidate(DocIntelCandidate candidate) async {
+    if (!enabled || _pendingCandidateId != null) return false;
+    _pendingCandidateId = candidate.id;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      await _api.reopenCandidate(
+        orderId: orderId,
+        candidateId: candidate.id,
+        expectedCandidateVersion: candidate.version,
+      );
+      await refresh();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    } finally {
+      _pendingCandidateId = null;
+      notifyListeners();
+    }
+  }
+}
+
+/// Non-invasive InheritedNotifier scope mounted ONLY when `docIntelEnabled == true`.
+/// When absent (`null`), inline placeholder widgets render 100% identically to baseline.
+class DocIntelOverlayScope extends InheritedNotifier<DocIntelFieldOverlayController> {
+  const DocIntelOverlayScope({
+    super.key,
+    required DocIntelFieldOverlayController controller,
+    required super.child,
+  }) : super(notifier: controller);
+
+  static DocIntelFieldOverlayController? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<DocIntelOverlayScope>()?.notifier;
+  }
+}
+

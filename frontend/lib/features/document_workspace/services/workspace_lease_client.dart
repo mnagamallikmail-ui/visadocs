@@ -120,7 +120,7 @@ class WorkspaceLeaseClient {
 
       if (response.statusCode == 200) {
         final dynamic raw = response.data is String ? jsonDecode(response.data as String) : response.data;
-        if (raw is Map && raw['status'] == 'ALIVE') {
+        if (raw is Map && (raw['status'] == 'ACTIVE' || raw['status'] == 'ALIVE')) {
           return true;
         }
       }

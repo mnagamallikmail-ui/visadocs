@@ -4,16 +4,39 @@ import 'token_storage.dart';
 import 'global_error_service.dart';
 
 class ApiService {
-  static String _determineBaseUrl() {
-    if (kIsWeb) {
-      try {
-        final origin = Uri.base.origin;
-        if (origin.isNotEmpty && !origin.contains('localhost') && !origin.contains('127.0.0.1')) {
-          return origin;
-        }
-      } catch (_) {}
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: '');
+
+  /// Resolves the API base URL without ever falling back to production on web origins.
+  /// - Explicit `--dart-define=API_BASE_URL=...` always wins.
+  /// - On web, always uses same-origin (`Uri.base.origin`), including `localhost`/`127.0.0.1`/pilot/prod.
+  /// - On non-web without an override, preserves the existing production endpoint.
+  static String resolveBaseUrl({
+    required bool isWeb,
+    required String origin,
+    String overrideBaseUrl = '',
+  }) {
+    final trimmedOverride = overrideBaseUrl.trim();
+    if (trimmedOverride.isNotEmpty) {
+      return trimmedOverride;
+    }
+    if (isWeb && origin.trim().isNotEmpty) {
+      return origin.trim();
     }
     return 'https://visadocs.online';
+  }
+
+  static String _determineBaseUrl() {
+    String origin = '';
+    if (kIsWeb) {
+      try {
+        origin = Uri.base.origin;
+      } catch (_) {}
+    }
+    return resolveBaseUrl(
+      isWeb: kIsWeb,
+      origin: origin,
+      overrideBaseUrl: _envBaseUrl,
+    );
   }
 
   // 0.3 Dio Timeouts: Connect = 30s, Receive = 120s, Send = 30s

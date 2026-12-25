@@ -62,10 +62,37 @@ services:
       DPDP_ENCRYPTION_KEY: ${DPDP_ENCRYPTION_KEY:?Mandatory AES-256 master key required}
       GA4_MEASUREMENT_ID: ${GA4_MEASUREMENT_ID:-G-94DDGM6XDW}
       MFA_ENFORCEMENT_ENABLED: ${MFA_ENFORCEMENT_ENABLED:-false}
+      DOC_INTEL_WORKER_URL: ${DOC_INTEL_WORKER_URL:-http://doc-intel-worker:8091}
+      DOC_INTEL_WORKER_TOKEN: ${DOC_INTEL_WORKER_TOKEN:-}
     volumes:
       - lead_storage:/app/storage
     networks:
       - app-network
+      - doc-intel-internal
+
+  doc-intel-worker:
+    build: ./doc-intel-worker
+    container_name: PVCDocIntelWorker
+    profiles:
+      - doc-intel
+    restart: unless-stopped
+    user: docintel
+    cpus: 1.0
+    mem_limit: 1024m
+    pids_limit: 128
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp/docintel_work:size=256m,noexec,nosuid,nodev,mode=1777
+    environment:
+      DOC_INTEL_WORKER_TOKEN: ${DOC_INTEL_WORKER_TOKEN:-}
+      DOC_INTEL_TMP_DIR: /tmp/docintel_work
+    # Security Hardened: NO published host ports, NO outbound internet, NO DB creds, NO encryption keys.
+    networks:
+      - doc-intel-internal
 
   frontend:
     build: ./frontend
@@ -86,3 +113,6 @@ volumes:
 networks:
   app-network:
     driver: bridge
+  doc-intel-internal:
+    driver: bridge
+    internal: true

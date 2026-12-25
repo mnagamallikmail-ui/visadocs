@@ -20,6 +20,8 @@ import 'widgets/live_preview_viewer_widget.dart';
 import 'widgets/section_navigation_tree_widget.dart';
 import 'widgets/valuation_workspace_editor_widget.dart';
 import 'widgets/workspace_health_bar_widget.dart';
+import 'widgets/doc_intel_workspace_bar_widget.dart';
+import 'providers/doc_intel_field_overlay_controller.dart';
 import 'widgets/draft_recovery_dialog.dart';
 
 class DocumentWorkspaceScreen extends StatefulWidget {
@@ -42,6 +44,7 @@ class DocumentWorkspaceScreen extends StatefulWidget {
 
 class _DocumentWorkspaceScreenState extends State<DocumentWorkspaceScreen> {
   late final DocumentWorkspaceProvider _provider;
+  DocIntelFieldOverlayController? _docIntelController;
   bool _showPersistentSaveFailure = false;
   bool _isReauthOpen = false;
   bool _isDraftRecoveryOpen = false;
@@ -182,8 +185,35 @@ class _DocumentWorkspaceScreenState extends State<DocumentWorkspaceScreen> {
     });
   }
 
+  DocIntelFieldOverlayController? _ensureDocIntelController(DocumentWorkspaceProvider provider) {
+    final model = provider.workspaceModel;
+    if (provider.isLoading || model == null || !model.docIntelEnabled) {
+      if (_docIntelController != null) {
+        _docIntelController!.dispose();
+        _docIntelController = null;
+      }
+      return null;
+    }
+    if (_docIntelController != null && _docIntelController!.orderId != widget.orderId) {
+      _docIntelController!.dispose();
+      _docIntelController = null;
+    }
+    if (_docIntelController == null) {
+      _docIntelController = DocIntelFieldOverlayController(
+        orderId: widget.orderId,
+        workspaceRevision: model.workspaceRevision,
+        enabled: true,
+      )..refresh();
+    } else {
+      _docIntelController!.syncWorkspaceRevision(model.workspaceRevision);
+    }
+    return _docIntelController;
+  }
+
   @override
   void dispose() {
+    _docIntelController?.dispose();
+    _docIntelController = null;
     _provider.removeListener(_onProviderUpdated);
     if (widget.provider == null) {
       _provider.dispose();
@@ -476,7 +506,10 @@ class _DocumentWorkspaceScreenState extends State<DocumentWorkspaceScreen> {
             child: Scaffold(
               backgroundColor: AppColors.workspaceCanvas,
               appBar: _buildAppBar(context, provider),
-              body: Column(
+              body: Builder(
+                builder: (context) {
+                  final docIntelCtrl = _ensureDocIntelController(provider);
+                  final column = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Phase 3: Workspace Health Bar (Online/Offline, Saving..., Pending Sync, Active Editor, Read-Only, Last Saved)
@@ -532,6 +565,17 @@ class _DocumentWorkspaceScreenState extends State<DocumentWorkspaceScreen> {
                   // SPRINT 6 EMERGENCY HOTFIX: Recovered Local Draft Banner (Phase 9)
                   if (provider.hasRecoveredLocalDraft)
                     _buildRecoveredDraftBanner(provider),
+
+                  // Phase 3D-4/3D-6: Feature-gated Document Intelligence Workspace Bar (hidden when docIntelEnabled is false)
+                  if (docIntelCtrl != null)
+                    DocIntelWorkspaceBarWidget(
+                      key: ValueKey('DOC_INTEL_BAR_${widget.orderId}'),
+                      orderId: widget.orderId,
+                      workspaceRevision: provider.workspaceModel!.workspaceRevision,
+                      existingValues: provider.workspaceModel!.values,
+                      isReadOnly: provider.isReadOnly,
+                      controller: docIntelCtrl,
+                    ),
                   Expanded(
                     child: provider.isLoading
                         ? const Center(
@@ -632,6 +676,11 @@ class _DocumentWorkspaceScreenState extends State<DocumentWorkspaceScreen> {
                           ),
                   ),
                 ],
+              );
+                  return docIntelCtrl != null
+                      ? DocIntelOverlayScope(controller: docIntelCtrl, child: column)
+                      : column;
+                },
               ),
             ),
           );
