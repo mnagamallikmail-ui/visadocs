@@ -79,6 +79,7 @@ public class UserAuthenticationRestructureTest {
         adminReq.setUsername("admin");
         adminReq.setPassword("password");
         MvcResult adminRes = mockMvc.perform(post("/api/v1/auth/login")
+                        .header("X-Forwarded-For", "10.0.1.1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(adminReq)))
                 .andExpect(status().isOk())
@@ -93,6 +94,7 @@ public class UserAuthenticationRestructureTest {
         paReq.setUsername("poojitha");
         paReq.setPassword("password");
         MvcResult paRes = mockMvc.perform(post("/api/v1/auth/login")
+                        .header("X-Forwarded-For", "10.0.1.2")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(paReq)))
                 .andExpect(status().isOk())
@@ -107,6 +109,7 @@ public class UserAuthenticationRestructureTest {
         spaReq.setUsername("divya");
         spaReq.setPassword("password");
         MvcResult spaRes = mockMvc.perform(post("/api/v1/auth/login")
+                        .header("X-Forwarded-For", "10.0.1.3")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(spaReq)))
                 .andExpect(status().isOk())
@@ -121,6 +124,7 @@ public class UserAuthenticationRestructureTest {
         clientReq.setUsername("naga");
         clientReq.setPassword("password");
         MvcResult clientRes = mockMvc.perform(post("/api/v1/auth/login")
+                        .header("X-Forwarded-For", "10.0.1.4")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(clientReq)))
                 .andExpect(status().isOk())
@@ -198,6 +202,7 @@ public class UserAuthenticationRestructureTest {
         mallikReq.setUsername("mallik");
         mallikReq.setPassword("secret123");
         mockMvc.perform(post("/api/v1/auth/login")
+                        .header("X-Forwarded-For", "10.0.1.5")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(mallikReq)))
                 .andExpect(status().isOk());
@@ -213,13 +218,16 @@ public class UserAuthenticationRestructureTest {
 
         // Old password fails
         mockMvc.perform(post("/api/v1/auth/login")
+                        .header("X-Forwarded-For", "10.0.1.6")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(mallikReq)))
                 .andExpect(status().isUnauthorized());
 
         // New password succeeds
         mallikReq.setPassword("newpass456");
+        mallikReq.setForceLogin(true);
         mockMvc.perform(post("/api/v1/auth/login")
+                        .header("X-Forwarded-For", "10.0.1.7")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(mallikReq)))
                 .andExpect(status().isOk());
@@ -231,6 +239,7 @@ public class UserAuthenticationRestructureTest {
 
         // Locked user cannot log in
         mockMvc.perform(post("/api/v1/auth/login")
+                        .header("X-Forwarded-For", "10.0.1.8")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(mallikReq)))
                 .andExpect(status().isUnauthorized());
@@ -241,7 +250,9 @@ public class UserAuthenticationRestructureTest {
                 .andExpect(status().isOk());
 
         // Unlocked user can log in again
+        mallikReq.setForceLogin(true);
         mockMvc.perform(post("/api/v1/auth/login")
+                        .header("X-Forwarded-For", "10.0.1.9")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(mallikReq)))
                 .andExpect(status().isOk());

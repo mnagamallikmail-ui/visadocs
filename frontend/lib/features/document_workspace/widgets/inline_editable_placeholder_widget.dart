@@ -7,8 +7,10 @@ import '../../../utils/indian_number_formatter.dart';
 import '../../../utils/date_picker_helper.dart';
 
 import '../models/workspace_view_model.dart';
+import '../providers/doc_intel_field_overlay_controller.dart';
 import '../providers/document_workspace_provider.dart';
 import '../services/placeholder_registry.dart';
+import 'doc_intel_draft_overlay_badge.dart';
 
 /// Document-native inline editable placeholder widget with keyboard-first navigation.
 ///
@@ -74,7 +76,12 @@ class _InlineEditablePlaceholderWidgetState extends State<InlineEditablePlacehol
     _focusNode = FocusNode();
 
     _focusNode.addListener(() {
-      if (!_focusNode.hasFocus && _isEditing && !_isNavigating) {
+      if (_focusNode.hasFocus) {
+        final docIntel = DocIntelOverlayScope.maybeOf(context);
+        if (docIntel != null && docIntel.enabled && docIntel.hasCandidatesForField(widget.fieldVm.key)) {
+          docIntel.selectField(widget.fieldVm.key);
+        }
+      } else if (_isEditing && !_isNavigating) {
         _commitAndExitEditMode();
       }
     });
@@ -469,6 +476,34 @@ class _InlineEditablePlaceholderWidgetState extends State<InlineEditablePlacehol
                   ),
                 ),
               ],
+              if (!isFormulaCalc)
+                Builder(
+                  builder: (ctx) {
+                    final docIntel = DocIntelOverlayScope.maybeOf(ctx);
+                    if (docIntel == null || !docIntel.enabled) {
+                      return const SizedBox.shrink();
+                    }
+                    final cands = docIntel.actionableCandidatesForField(widget.fieldVm.key);
+                    if (cands.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+                    final first = cands.first;
+                    return Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: DocIntelDraftOverlayBadge(
+                        candidate: first,
+                        competingCount: cands.length,
+                        hasExistingValue: !isEmpty,
+                        isReadOnly: widget.readOnly,
+                        isPending: docIntel.pendingCandidateId == first.id,
+                        onInspect: () => docIntel.selectField(widget.fieldVm.key),
+                        onConfirmTick: widget.readOnly
+                            ? null
+                            : () => docIntel.confirmCandidate(first, first.englishText),
+                      ),
+                    );
+                  },
+                ),
             ],
           ),
         ),

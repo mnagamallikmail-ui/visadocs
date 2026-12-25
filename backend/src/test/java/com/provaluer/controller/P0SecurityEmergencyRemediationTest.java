@@ -104,6 +104,7 @@ public class P0SecurityEmergencyRemediationTest {
         req.setEmail("injected@evil.com");
         req.setPassword("Password123!");
         req.setRole("SUPER_ADMIN");
+        req.setDpdpConsentGiven(true);
 
         ResponseEntity<?> response = authController.registerUser(req);
         assertEquals(HttpStatus.OK, response.getStatusCode());

@@ -52,7 +52,7 @@ public class EncryptedFileStorageService {
             Files.createDirectories(targetPath.getParent());
         }
         Files.write(targetPath, encryptedEnvelope);
-        log.info("Encrypted document written securely to: {}", targetPath);
+        log.info("Encrypted document written securely (envelope=PVENC1, bytes={})", encryptedEnvelope.length);
         return targetPath;
     }
 
