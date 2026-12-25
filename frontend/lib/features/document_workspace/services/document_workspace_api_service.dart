@@ -49,9 +49,31 @@ class DocumentWorkspaceApiService {
   }
 
   /// FIX 8: Real-time telemetry & invalidation check
-  Future<Map<String, dynamic>?> checkWorkspaceTelemetry(int orderId) async {
+  Future<Map<String, dynamic>?> checkWorkspaceTelemetry(
+    int orderId, {
+    String? sessionId,
+    String? tabSessionId,
+  }) async {
     try {
-      final response = await _api.dio.post('/api/v1/orders/$orderId/heartbeat');
+      final hasSession = sessionId != null && sessionId.isNotEmpty;
+      final hasTab = tabSessionId != null && tabSessionId.isNotEmpty;
+      final response = await _api.dio.post(
+        '/api/v1/orders/$orderId/heartbeat',
+        data: hasSession
+            ? {
+                'sessionId': sessionId,
+                if (hasTab) 'tabSessionId': tabSessionId,
+              }
+            : null,
+        options: hasSession
+            ? Options(
+                headers: {
+                  'X-Session-ID': sessionId,
+                  if (hasTab) 'X-Tab-Session-ID': tabSessionId,
+                },
+              )
+            : null,
+      );
       if (response.statusCode == 200 && response.data != null) {
         final dynamic raw = response.data is String ? jsonDecode(response.data as String) : response.data;
         if (raw is Map<String, dynamic>) {

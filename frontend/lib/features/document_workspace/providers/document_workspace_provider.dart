@@ -552,8 +552,12 @@ class DocumentWorkspaceProvider extends ChangeNotifier {
   void _initRealtimeTelemetry(int orderId) {
     _telemetryTimer?.cancel();
     _telemetryTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
-      if (_workspaceModel == null) return;
-      final telemetry = await _apiService.checkWorkspaceTelemetry(orderId);
+      if (_workspaceModel == null || isReadOnly || sessionId.isEmpty) return;
+      final telemetry = await _apiService.checkWorkspaceTelemetry(
+        orderId,
+        sessionId: sessionId,
+        tabSessionId: _tabSessionId,
+      );
       if (telemetry != null) {
         final currentStatus = telemetry['status'] as String? ?? '';
         final serverRev = telemetry['workspaceRevision'] as int? ?? _workspaceModel!.workspaceRevision;
