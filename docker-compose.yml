@@ -90,6 +90,7 @@ services:
     environment:
       DOC_INTEL_WORKER_TOKEN: ${DOC_INTEL_WORKER_TOKEN:-}
       DOC_INTEL_TMP_DIR: /tmp/docintel_work
+      TMPDIR: /tmp/docintel_work
     # Security Hardened: NO published host ports, NO outbound internet, NO DB creds, NO encryption keys.
     networks:
       - doc-intel-internal
