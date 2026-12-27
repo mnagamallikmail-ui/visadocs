@@ -90,6 +90,7 @@ public class DocumentIntelligenceWorkerClient {
     public DocumentIntelligenceWorkerClient(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(CONNECT_TIMEOUT)
                 .build();
     }
