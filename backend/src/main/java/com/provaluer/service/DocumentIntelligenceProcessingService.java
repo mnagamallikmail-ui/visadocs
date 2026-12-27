@@ -111,6 +111,66 @@ public class DocumentIntelligenceProcessingService {
         this.txTemplate = new TransactionTemplate(transactionManager);
     }
 
+    /**
+     * Explicit user-initiated retry for a FAILED or CANCELLED job.
+     * Preserves maxAttempts = 2 and original failure audit rows, appends
+     * DOC_INTEL_JOB_RETRY_REQUESTED, resets attempts to 0 under order row lock,
+     * and delegates to the existing triggerProcessing pipeline.
+     */
+    public JobStatusView retryJob(Long orderId, Long docId, String langHint, UserDetailsImpl principal) {
+        if (principal == null || !featureFlagService.isDocIntelEnabled(principal)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Document Intelligence feature is not enabled");
+        }
+        if (!workerClient.isConfigured()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "OCR worker is not configured");
+        }
+
+        txTemplate.executeWithoutResult(status -> {
+            Order order = orderRepository.findByIdForUpdate(orderId)
+                    .orElseThrow(() -> new NoSuchElementException("Order not found"));
+            documentWorkspaceService.validateOrderAccess(order, principal, "SAVE");
+            if (order.isArchivalLocked() || "CLOSED".equalsIgnoreCase(order.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.LOCKED,
+                        "Order #" + orderId + " is CLOSED/archival-locked; OCR retry is disabled.");
+            }
+            DocIntelDocument doc = documentRepository.findByIdAndOrderId(docId, orderId)
+                    .orElseThrow(() -> new NoSuchElementException("Document not found for order"));
+            DocIntelJob job = jobRepository.findFirstByDocumentIdOrderByCreatedAtDesc(doc.getId())
+                    .orElseThrow(() -> new NoSuchElementException("No OCR job found for document"));
+
+            String currentStatus = job.getStatus();
+            if ("QUEUED".equals(currentStatus) || "PROCESSING".equals(currentStatus)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Job is already " + currentStatus + "; retry blocked while active.");
+            }
+            if ("COMPLETED".equals(currentStatus)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Job is already COMPLETED; retry is only allowed for FAILED or CANCELLED jobs.");
+            }
+            if (!"FAILED".equals(currentStatus) && !"CANCELLED".equals(currentStatus)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Retry is only allowed for FAILED or CANCELLED jobs (current status: " + currentStatus + ").");
+            }
+
+            String prevCode = job.getErrorCode() != null && !job.getErrorCode().isBlank() ? job.getErrorCode() : "NONE";
+            String prevSnapshot = currentStatus + ":" + prevCode + ":ATTEMPTS_" + job.getAttempts();
+            job.setStatus("DORMANT");
+            job.setAttempts(0);
+            job.setErrorCode(null);
+            job.setErrorMessage(null);
+            job.setCompletedAt(null);
+            jobRepository.saveAndFlush(job);
+
+            auditLogRepository.save(new DocIntelAuditLog(
+                    orderId, docId, null, null,
+                    "DOC_INTEL_JOB_RETRY_REQUESTED", prevSnapshot, "DORMANT:RESET_BY_USER",
+                    principal.getId(), extractRole(principal)
+            ));
+        });
+
+        return triggerProcessing(orderId, docId, langHint, principal);
+    }
+
     public JobStatusView triggerProcessing(Long orderId, Long docId, String langHint, UserDetailsImpl principal) {
         // Pre-flight fail-closed checks outside transaction
         if (principal == null || !featureFlagService.isDocIntelEnabled(principal)) {
@@ -274,12 +334,14 @@ public class DocumentIntelligenceProcessingService {
                     "Job is already " + currentStatus + "; duplicate dispatch blocked.");
         }
         if ("FAILED".equals(currentStatus) && job.getAttempts() >= job.getMaxAttempts()) {
+            String detail = buildFailureDetailMessage(job);
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Job exceeded maximum attempts (" + job.getMaxAttempts() + ").");
+                    detail + " Use Retry Processing to re-run.");
         }
         if ("CANCELLED".equals(currentStatus) && job.getAttempts() >= job.getMaxAttempts()) {
+            String detail = buildFailureDetailMessage(job);
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Cancelled job exceeded maximum attempts (" + job.getMaxAttempts() + ").");
+                    "Cancelled job cannot auto-retry (" + detail + "). Use Retry Processing to re-run.");
         }
 
         // Decrypt source document bytes in memory (no plaintext temp files)
@@ -459,6 +521,21 @@ public class DocumentIntelligenceProcessingService {
                 prepared.actorId(), prepared.actorRole()
         ));
         return toView(job, 0, 0, false);
+    }
+
+    private String buildFailureDetailMessage(DocIntelJob job) {
+        String code = job.getErrorCode();
+        String msg = job.getErrorMessage();
+        if (code != null && !code.isBlank() && msg != null && !msg.isBlank()) {
+            return "Previous failure (" + code + "): " + msg + ".";
+        }
+        if (msg != null && !msg.isBlank()) {
+            return "Previous failure: " + msg + ".";
+        }
+        if (code != null && !code.isBlank()) {
+            return "Previous failure (" + code + ").";
+        }
+        return "Job exceeded maximum attempts (" + job.getMaxAttempts() + ").";
     }
 
     private Set<String> collectExistingFieldKeysReadOnly(Order order) {

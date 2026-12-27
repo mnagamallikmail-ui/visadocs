@@ -353,6 +353,76 @@ public class DocumentIntelligenceService {
     }
 
     /**
+     * Safely deletes a single uploaded Document Intelligence document.
+     * - Enforces feature flag, role/order authorization, and locked-order checks.
+     * - Blocks deletion while the latest job is QUEUED or PROCESSING (409).
+     * - Cascades doc_intel_pages, doc_intel_jobs, and doc_intel_candidates.
+     * - Preserves order_inputs (confirmed report values) and immutable doc_intel_audit_logs.
+     * - Deletes encrypted source and page-cache files ONLY after DB commit.
+     */
+    @Transactional
+    public void deleteDocument(Long orderId, Long docId, UserDetailsImpl principal) {
+        if (principal == null || !featureFlagService.isDocIntelEnabled(principal)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Document Intelligence feature is not enabled");
+        }
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new NoSuchElementException("Order not found"));
+        // Enforce existing order access authorization
+        documentWorkspaceService.validateOrderAccess(order, principal, "SAVE");
+        if (order.isArchivalLocked() || "CLOSED".equalsIgnoreCase(order.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.LOCKED,
+                    "Order #" + orderId + " is CLOSED/archival-locked; document deletion is disabled.");
+        }
+
+        DocIntelDocument doc = documentRepository.findByIdAndOrderId(docId, orderId)
+                .orElseThrow(() -> new NoSuchElementException("Document not found for order"));
+
+        Optional<com.provaluer.model.DocIntelJob> latestJob = jobRepository.findFirstByDocumentIdOrderByCreatedAtDesc(doc.getId());
+        if (latestJob.isPresent()) {
+            String jobStatus = latestJob.get().getStatus();
+            if ("QUEUED".equals(jobStatus) || "PROCESSING".equals(jobStatus)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Cannot delete document while OCR job is " + jobStatus + ". Cancel the job first.");
+            }
+        }
+
+        List<Path> pathsToDelete = new ArrayList<>();
+        try {
+            pathsToDelete.add(resolveSafeOrderPath(orderId, doc.getStorageRelPath()));
+        } catch (ResponseStatusException e) {
+            log.warn("DocIntel delete skipped unsafe storage path for orderId={} docId={}", orderId, doc.getId());
+        }
+        for (com.provaluer.model.DocIntelPage pg : pageRepository.findByDocumentIdOrderByPageNumberAsc(doc.getId())) {
+            if (pg.getRenderRelPath() != null && !pg.getRenderRelPath().isBlank()) {
+                try {
+                    pathsToDelete.add(resolveSafeOrderPath(orderId, pg.getRenderRelPath()));
+                } catch (ResponseStatusException e) {
+                    log.warn("DocIntel delete skipped unsafe page cache path for orderId={} docId={}", orderId, doc.getId());
+                }
+            }
+        }
+
+        String ext = doc.getFileExt() != null ? doc.getFileExt() : "unknown";
+        String role = principal.getAuthorities() != null
+                ? principal.getAuthorities().stream()
+                    .map(a -> a.getAuthority().replaceFirst("^ROLE_", ""))
+                    .findFirst().orElse("USER")
+                : "USER";
+        auditLogRepository.save(new DocIntelAuditLog(
+                orderId, doc.getId(), null, null,
+                "DOCUMENT_DELETED", "STORED:" + ext + ":" + doc.getSizeBytes(), "DELETED_BY_USER",
+                principal.getId(), role
+        ));
+
+        pageRepository.deleteAll(pageRepository.findByDocumentIdOrderByPageNumberAsc(doc.getId()));
+        jobRepository.findFirstByDocumentIdOrderByCreatedAtDesc(doc.getId()).ifPresent(jobRepository::delete);
+        documentRepository.delete(doc);
+        documentRepository.flush();
+
+        registerAfterCommitFileCleanup(orderId, pathsToDelete);
+    }
+
+    /**
      * Transaction-safe cleanup of Document Intelligence document artifacts for a single order.
      * Must be invoked inside the caller's existing @Transactional hard-delete method.
      * Preserves all doc_intel_audit_logs rows (immutable numeric order_id snapshot after V42)

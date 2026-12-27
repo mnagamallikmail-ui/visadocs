@@ -164,6 +164,44 @@ public class DocumentIntelligenceController {
         }
     }
 
+    @PostMapping("/{docId}/retry")
+    @PreAuthorize("hasAnyRole('PA', 'SPA', 'ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<?> retryDocumentJob(
+            @PathVariable Long orderId,
+            @PathVariable Long docId,
+            @RequestParam(value = "langHint", required = false) String langHint) {
+        try {
+            UserDetailsImpl principal = getCurrentPrincipal();
+            return ResponseEntity.ok(processingService.retryJob(orderId, docId, langHint, principal));
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode())
+                    .body(Map.of("error", e.getReason() != null ? e.getReason() : "Request rejected"));
+        } catch (AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/{docId}")
+    @PreAuthorize("hasAnyRole('PA', 'SPA', 'ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<?> deleteDocument(
+            @PathVariable Long orderId,
+            @PathVariable Long docId) {
+        try {
+            UserDetailsImpl principal = getCurrentPrincipal();
+            documentIntelligenceService.deleteDocument(orderId, docId, principal);
+            return ResponseEntity.ok(Map.of("deleted", true, "documentId", docId));
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode())
+                    .body(Map.of("error", e.getReason() != null ? e.getReason() : "Request rejected"));
+        } catch (AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/{docId}/cancel")
     @PreAuthorize("hasAnyRole('PA', 'SPA', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<?> cancelDocumentJob(

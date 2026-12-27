@@ -176,11 +176,15 @@ void main() {
     expect(existingValues.length, 1);
     expect(existingValues['EXISTING_KEY'], 'KeepMe');
 
-    // Explicit Process and Cancel controls invoke backend
+    // Explicit Process and Cancel controls invoke backend via compact action menu
+    await tester.tap(find.byKey(const Key('doc_intel_menu_10')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('doc_intel_process_10')));
     await tester.pumpAndSettle();
     expect(fake.processCalls, 1);
 
+    await tester.tap(find.byKey(const Key('doc_intel_menu_11')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('doc_intel_cancel_11')));
     await tester.pumpAndSettle();
     expect(fake.cancelCalls, 1);

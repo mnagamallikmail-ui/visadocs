@@ -153,6 +153,34 @@ class DocIntelApiService {
     }
   }
 
+  Future<DocIntelJobStatus> retryDocument({
+    required int orderId,
+    required int documentId,
+    String? langHint,
+  }) async {
+    try {
+      final response = await _dio.post(
+        '/api/v1/orders/$orderId/intel-documents/$documentId/retry',
+        queryParameters: langHint != null && langHint.isNotEmpty ? {'langHint': langHint} : null,
+      );
+      final raw = response.data is String ? jsonDecode(response.data as String) : response.data;
+      return DocIntelJobStatus.fromJson(raw as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw _mapError(e, 'Failed to retry document processing');
+    }
+  }
+
+  Future<void> deleteDocument({
+    required int orderId,
+    required int documentId,
+  }) async {
+    try {
+      await _dio.delete('/api/v1/orders/$orderId/intel-documents/$documentId');
+    } on DioException catch (e) {
+      throw _mapError(e, 'Failed to delete document');
+    }
+  }
+
   Future<DocIntelJobStatus> cancelDocumentJob({
     required int orderId,
     required int documentId,

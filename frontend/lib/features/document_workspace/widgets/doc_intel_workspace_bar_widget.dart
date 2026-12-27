@@ -98,6 +98,75 @@ class _DocIntelWorkspaceBarWidgetState extends State<DocIntelWorkspaceBarWidget>
     }
   }
 
+  Future<void> _showJobDetailsDialog(DocIntelDocumentSummary doc) async {
+    final details = await _ctrl.fetchJobDetails(doc.id);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: Key('doc_intel_status_dialog_${doc.id}'),
+        title: const Text('Status & Error Details', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Document: ${doc.filename}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Text('Status: ${details?.status ?? doc.jobStatus}', style: const TextStyle(fontSize: 12)),
+            if (details != null) ...[
+              Text('Attempts: ${details.attempts} / ${details.maxAttempts}', style: const TextStyle(fontSize: 12)),
+              if (details.errorCode != null && details.errorCode!.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Error Code: ${details.errorCode}',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFB42318)),
+                ),
+              ],
+              if (details.errorMessage != null && details.errorMessage!.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Reason: ${details.errorMessage}',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFFB42318)),
+                ),
+              ],
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmAndDeleteDocument(DocIntelDocumentSummary doc) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: Key('doc_intel_delete_dialog_${doc.id}'),
+        title: const Text('Delete Uploaded Document', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        content: Text(
+          'Document: ${doc.filename}\n\n'
+          'Deleting this uploaded document removes its source evidence and unverified suggestions. '
+          'Previously confirmed report values and audit history will remain.',
+          style: const TextStyle(fontSize: 12),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          FilledButton(
+            key: Key('doc_intel_confirm_delete_${doc.id}'),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB42318)),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete Document'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await _ctrl.deleteDocument(doc.id);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -163,7 +232,7 @@ class _DocIntelWorkspaceBarWidgetState extends State<DocIntelWorkspaceBarWidget>
                   for (final doc in _ctrl.documents)
                     Container(
                       key: Key('doc_intel_doc_chip_${doc.id}'),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.only(left: 8, right: 2, top: 2, bottom: 2),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         border: Border.all(color: const Color(0xFFD0D5DD)),
@@ -176,30 +245,67 @@ class _DocIntelWorkspaceBarWidgetState extends State<DocIntelWorkspaceBarWidget>
                             '${doc.filename} (${doc.jobStatus})',
                             style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
                           ),
-                          if (!widget.isReadOnly &&
-                              (doc.jobStatus == 'DORMANT' || doc.jobStatus == 'FAILED' || doc.jobStatus == 'CANCELLED')) ...[
-                            const SizedBox(width: 4),
-                            InkWell(
-                              key: Key('doc_intel_process_${doc.id}'),
-                              onTap: _ctrl.busyDocId != null ? null : () => _ctrl.processDocument(doc.id),
-                              child: const Text(
-                                'Process',
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF1A4F8B)),
-                              ),
-                            ),
-                          ],
-                          if (!widget.isReadOnly &&
-                              (doc.jobStatus == 'QUEUED' || doc.jobStatus == 'PROCESSING')) ...[
-                            const SizedBox(width: 4),
-                            InkWell(
-                              key: Key('doc_intel_cancel_${doc.id}'),
-                              onTap: _ctrl.busyDocId != null ? null : () => _ctrl.cancelDocumentJob(doc.id),
-                              child: const Text(
-                                'Cancel',
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFB42318)),
-                              ),
-                            ),
-                          ],
+                          PopupMenuButton<String>(
+                            key: Key('doc_intel_menu_${doc.id}'),
+                            tooltip: 'Document actions',
+                            padding: EdgeInsets.zero,
+                            icon: const Icon(Icons.more_vert, size: 14, color: Color(0xFF475467)),
+                            onSelected: (action) {
+                              if (_ctrl.busyDocId != null) return;
+                              switch (action) {
+                                case 'process':
+                                  _ctrl.processDocument(doc.id);
+                                  break;
+                                case 'retry':
+                                  _ctrl.retryDocument(doc.id);
+                                  break;
+                                case 'cancel':
+                                  _ctrl.cancelDocumentJob(doc.id);
+                                  break;
+                                case 'details':
+                                  _showJobDetailsDialog(doc);
+                                  break;
+                                case 'delete':
+                                  _confirmAndDeleteDocument(doc);
+                                  break;
+                              }
+                            },
+                            itemBuilder: (_) {
+                              final isActive = doc.jobStatus == 'QUEUED' || doc.jobStatus == 'PROCESSING';
+                              final canRetry = doc.jobStatus == 'FAILED' || doc.jobStatus == 'CANCELLED';
+                              return [
+                                if (!widget.isReadOnly && doc.jobStatus == 'DORMANT')
+                                  PopupMenuItem(
+                                    key: Key('doc_intel_process_${doc.id}'),
+                                    value: 'process',
+                                    child: const Text('Process', style: TextStyle(fontSize: 12)),
+                                  ),
+                                if (!widget.isReadOnly && canRetry)
+                                  PopupMenuItem(
+                                    key: Key('doc_intel_retry_${doc.id}'),
+                                    value: 'retry',
+                                    child: const Text('Retry Processing', style: TextStyle(fontSize: 12)),
+                                  ),
+                                if (!widget.isReadOnly && isActive)
+                                  PopupMenuItem(
+                                    key: Key('doc_intel_cancel_${doc.id}'),
+                                    value: 'cancel',
+                                    child: const Text('Cancel', style: TextStyle(fontSize: 12, color: Color(0xFFB42318))),
+                                  ),
+                                PopupMenuItem(
+                                  key: Key('doc_intel_details_${doc.id}'),
+                                  value: 'details',
+                                  child: const Text('View Status / Error Details', style: TextStyle(fontSize: 12)),
+                                ),
+                                if (!widget.isReadOnly && !isActive)
+                                  PopupMenuItem(
+                                    key: Key('doc_intel_delete_${doc.id}'),
+                                    value: 'delete',
+                                    child: const Text('Delete Document', style: TextStyle(fontSize: 12, color: Color(0xFFB42318))),
+                                  ),
+                              ];
+                            },
+                          ),
                         ],
                       ),
                     ),

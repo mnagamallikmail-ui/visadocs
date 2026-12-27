@@ -147,6 +147,63 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
     }
   }
 
+  Future<bool> retryDocument(int documentId, {String? langHint}) async {
+    if (!enabled || _busyDocId != null) return false;
+    _busyDocId = documentId;
+    _errorMessage = null;
+    _statusMessage = null;
+    _safeNotify();
+    try {
+      final job = await _api.retryDocument(orderId: orderId, documentId: documentId, langHint: langHint);
+      _statusMessage = 'Doc #$documentId retry: ${job.status} (pages: ${job.pagesPersisted}, candidates: ${job.candidatesCreated})';
+      _busyDocId = null;
+      await refresh();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      _busyDocId = null;
+      _safeNotify();
+      return false;
+    }
+  }
+
+  Future<bool> deleteDocument(int documentId) async {
+    if (!enabled || _busyDocId != null) return false;
+    _busyDocId = documentId;
+    _errorMessage = null;
+    _statusMessage = null;
+    _safeNotify();
+    try {
+      await _api.deleteDocument(orderId: orderId, documentId: documentId);
+      if (_selectedFieldKey != null) {
+        final remaining = candidatesForField(_selectedFieldKey!).where((c) => c.documentId != documentId);
+        if (remaining.isEmpty) {
+          clearSelection();
+        }
+      }
+      _statusMessage = 'Deleted uploaded document #$documentId. Confirmed report values and audit history remain preserved.';
+      _busyDocId = null;
+      await refresh();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      _busyDocId = null;
+      _safeNotify();
+      return false;
+    }
+  }
+
+  Future<DocIntelJobStatus?> fetchJobDetails(int documentId) async {
+    if (!enabled) return null;
+    try {
+      return await _api.getJobStatus(orderId: orderId, documentId: documentId);
+    } catch (e) {
+      _errorMessage = e.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
   Future<bool> cancelDocumentJob(int documentId) async {
     if (!enabled || _busyDocId != null) return false;
     _busyDocId = documentId;
