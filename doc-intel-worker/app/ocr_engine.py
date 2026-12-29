@@ -4,13 +4,71 @@ import os
 import re
 import shutil
 import subprocess
+import threading
+import time
 from typing import List, Optional, Tuple
 from app.schemas import BoundingBox, TextBlock
 
-DEFAULT_TESSERACT_TIMEOUT_SEC = int(os.environ.get("DOC_INTEL_TESS_TIMEOUT_SEC", "45"))
+DEFAULT_TESSERACT_TIMEOUT_SEC = int(os.environ.get("DOC_INTEL_TESS_TIMEOUT_SEC", "60"))
 DEFAULT_CONVERT_TIMEOUT_SEC = int(os.environ.get("DOC_INTEL_CONVERT_TIMEOUT_SEC", "30"))
 LOW_CONFIDENCE_THRESHOLD = 60.0
 ALL_SIX_LANGS = "eng+hin+tel+tam+kan+mal"
+
+
+class JobCancelledError(RuntimeError):
+    """Raised when an active OCR/render subprocess is terminated due to job cancellation."""
+
+
+def _terminate_proc(proc: subprocess.Popen) -> None:
+    try:
+        proc.terminate()
+        try:
+            proc.wait(timeout=2.0)
+            return
+        except subprocess.TimeoutExpired:
+            pass
+        proc.kill()
+        proc.wait(timeout=2.0)
+    except Exception:
+        pass
+
+
+def _run_cancellable(
+    cmd: List[str],
+    timeout_sec: float,
+    cancel_event: Optional[threading.Event] = None,
+    text_mode: bool = False,
+) -> Tuple[int, str, str]:
+    """Runs a subprocess with cooperative cancellation and strict deadline."""
+    if cancel_event is not None and cancel_event.is_set():
+        raise JobCancelledError("Cancelled before subprocess start")
+    timeout_f = float(timeout_sec)
+    if timeout_f <= 0.0:
+        raise subprocess.TimeoutExpired(cmd=cmd, timeout=timeout_f)
+    kwargs = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
+    if text_mode:
+        kwargs.update({"text": True, "encoding": "utf-8", "errors": "replace"})
+    proc = subprocess.Popen(cmd, **kwargs)
+    deadline = time.monotonic() + timeout_f
+    try:
+        while proc.poll() is None:
+            if cancel_event is not None and cancel_event.is_set():
+                _terminate_proc(proc)
+                raise JobCancelledError("Cancelled during subprocess execution")
+            if time.monotonic() >= deadline:
+                _terminate_proc(proc)
+                raise subprocess.TimeoutExpired(cmd=cmd, timeout=timeout_sec)
+            time.sleep(0.15)
+        out, err = proc.communicate(timeout=1.0)
+        if not text_mode:
+            out = (out or b"").decode("utf-8", errors="replace")
+            err = (err or b"").decode("utf-8", errors="replace")
+        return proc.returncode, out or "", err or ""
+    except (JobCancelledError, subprocess.TimeoutExpired):
+        raise
+    except Exception:
+        _terminate_proc(proc)
+        raise
 
 
 def get_tesseract_cmd() -> Optional[str]:
@@ -34,24 +92,29 @@ def engine_capabilities() -> dict:
     }
 
 
-def detect_orientation_deg(image_path: str, timeout_sec: int = 15) -> int:
+def detect_orientation_deg(
+    image_path: str,
+    timeout_sec: float = 15.0,
+    cancel_event: Optional[threading.Event] = None,
+) -> int:
     """Runs Tesseract OSD to detect page rotation (0/90/180/270). Defaults to 0 on failure."""
     tess = get_tesseract_cmd()
     if not tess:
         return 0
     try:
-        proc = subprocess.run(
+        _, stdout, _ = _run_cancellable(
             [tess, image_path, "stdout", "--psm", "0"],
-            capture_output=True,
-            text=True,
-            timeout=timeout_sec,
-            check=False,
+            timeout_sec=timeout_sec,
+            cancel_event=cancel_event,
+            text_mode=True,
         )
-        m = re.search(r"Rotate:\s*(\d+)", proc.stdout or "")
+        m = re.search(r"Rotate:\s*(\d+)", stdout or "")
         if m:
             angle = int(m.group(1))
             if angle in (0, 90, 180, 270):
                 return angle
+    except JobCancelledError:
+        raise
     except Exception:
         pass
     return 0
@@ -103,53 +166,67 @@ def run_tesseract_ocr(
     page_w: int,
     page_h: int,
     langs: str = ALL_SIX_LANGS,
-    timeout_sec: int = DEFAULT_TESSERACT_TIMEOUT_SEC,
+    timeout_sec: float = DEFAULT_TESSERACT_TIMEOUT_SEC,
+    cancel_event: Optional[threading.Event] = None,
 ) -> Tuple[str, List[TextBlock], Optional[float], List[str]]:
-    """Executes Tesseract 5 TSV OCR with strict timeout. Never fabricates output if absent."""
+    """Executes Tesseract 5 TSV OCR with strict timeout and cooperative cancellation."""
     tess = get_tesseract_cmd()
     if not tess:
         return "", [], None, ["ENGINE_UNAVAILABLE:tesseract_not_installed"]
     try:
-        proc = subprocess.run(
+        rc, stdout, _ = _run_cancellable(
             [tess, image_path, "stdout", "--oem", "1", "-l", langs, "tsv"],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout_sec,
-            check=False,
+            timeout_sec=timeout_sec,
+            cancel_event=cancel_event,
+            text_mode=True,
         )
-        if proc.returncode != 0:
-            return "", [], None, [f"TESSERACT_FAILED:exit_{proc.returncode}"]
-        text, blocks, avg_conf = parse_tesseract_tsv(proc.stdout or "", page_w, page_h)
+        if rc != 0:
+            return "", [], None, [f"TESSERACT_FAILED:exit_{rc}"]
+        text, blocks, avg_conf = parse_tesseract_tsv(stdout or "", page_w, page_h)
         warnings: List[str] = []
         if avg_conf is not None and avg_conf < LOW_CONFIDENCE_THRESHOLD:
             warnings.append("LOW_CONFIDENCE_MANUAL_REVIEW_REQUIRED")
         return text, blocks, avg_conf, warnings
+    except JobCancelledError:
+        return "", [], None, ["CANCELLED"]
     except subprocess.TimeoutExpired:
         return "", [], None, ["TESSERACT_TIMEOUT"]
 
 
-def render_pdf_page_to_png(pdf_path: str, page_num: int, out_prefix: str, dpi: int = 180, timeout_sec: int = 30) -> Optional[str]:
+def render_pdf_page_to_png(
+    pdf_path: str,
+    page_num: int,
+    out_prefix: str,
+    dpi: int = 180,
+    timeout_sec: float = 30.0,
+    cancel_event: Optional[threading.Event] = None,
+) -> Optional[str]:
     pdftoppm = get_pdftoppm_cmd()
     if not pdftoppm:
         return None
     try:
-        proc = subprocess.run(
+        rc, _, _ = _run_cancellable(
             [pdftoppm, "-png", "-r", str(dpi), "-f", str(page_num), "-l", str(page_num), "-singlefile", pdf_path, out_prefix],
-            capture_output=True,
-            timeout=timeout_sec,
-            check=False,
+            timeout_sec=timeout_sec,
+            cancel_event=cancel_event,
+            text_mode=False,
         )
         png_path = f"{out_prefix}.png"
-        if proc.returncode == 0 and os.path.exists(png_path):
+        if rc == 0 and os.path.exists(png_path):
             return png_path
+    except (JobCancelledError, subprocess.TimeoutExpired):
+        raise
     except Exception:
         return None
     return None
 
 
-def convert_doc_to_pdf_isolated(doc_path: str, out_dir: str, timeout_sec: int = DEFAULT_CONVERT_TIMEOUT_SEC) -> Tuple[Optional[str], Optional[str]]:
+def convert_doc_to_pdf_isolated(
+    doc_path: str,
+    out_dir: str,
+    timeout_sec: float = DEFAULT_CONVERT_TIMEOUT_SEC,
+    cancel_event: Optional[threading.Event] = None,
+) -> Tuple[Optional[str], Optional[str]]:
     """Isolated headless LibreOffice .doc -> .pdf conversion with macros and external links disabled."""
     soffice = get_soffice_cmd()
     if not soffice:
@@ -157,7 +234,7 @@ def convert_doc_to_pdf_isolated(doc_path: str, out_dir: str, timeout_sec: int = 
     profile_dir = os.path.join(out_dir, "lo_profile")
     os.makedirs(profile_dir, exist_ok=True)
     try:
-        proc = subprocess.run(
+        rc, _, _ = _run_cancellable(
             [
                 soffice,
                 "--headless",
@@ -170,17 +247,19 @@ def convert_doc_to_pdf_isolated(doc_path: str, out_dir: str, timeout_sec: int = 
                 "--outdir", out_dir,
                 doc_path,
             ],
-            capture_output=True,
-            timeout=timeout_sec,
-            check=False,
+            timeout_sec=timeout_sec,
+            cancel_event=cancel_event,
+            text_mode=False,
         )
-        if proc.returncode != 0:
-            return None, f"LIBREOFFICE_FAILED:exit_{proc.returncode}"
+        if rc != 0:
+            return None, f"LIBREOFFICE_FAILED:exit_{rc}"
         base = os.path.splitext(os.path.basename(doc_path))[0]
         pdf_path = os.path.join(out_dir, f"{base}.pdf")
         if os.path.exists(pdf_path):
             return pdf_path, None
         return None, "LIBREOFFICE_NO_OUTPUT"
+    except JobCancelledError:
+        return None, "CANCELLED"
     except subprocess.TimeoutExpired:
         return None, "LIBREOFFICE_TIMEOUT"
 

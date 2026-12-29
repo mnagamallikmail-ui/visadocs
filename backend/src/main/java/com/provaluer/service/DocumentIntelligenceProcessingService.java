@@ -214,7 +214,7 @@ public class DocumentIntelligenceProcessingService {
         if (principal == null || !featureFlagService.isDocIntelEnabled(principal)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Document Intelligence feature is not enabled");
         }
-        return txTemplate.execute(status -> {
+        JobStatusView view = txTemplate.execute(status -> {
             Order order = orderRepository.findByIdForUpdate(orderId)
                     .orElseThrow(() -> new NoSuchElementException("Order not found with ID: " + orderId));
             documentWorkspaceService.validateOrderAccess(order, principal, "SAVE");
@@ -244,6 +244,11 @@ public class DocumentIntelligenceProcessingService {
             }
             return toView(job, 0, 0, false);
         });
+        // Best-effort worker subprocess termination outside DB transaction
+        if (view != null) {
+            workerClient.cancelActiveJob(view.jobId());
+        }
+        return view;
     }
 
     public JobStatusView getJobStatus(Long orderId, Long docId, UserDetailsImpl principal) {

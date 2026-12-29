@@ -276,7 +276,7 @@ class DocIntelWorkerTests(unittest.TestCase):
         frames[0].save(buf, format="TIFF", save_all=True, append_images=frames[1:])
         observed_pixels = []
 
-        def fake_ocr(image_path, page_w, page_h, langs="eng"):
+        def fake_ocr(image_path, page_w, page_h, langs="eng", timeout_sec=None, cancel_event=None):
             with Image.open(image_path) as im:
                 px = im.getpixel((10, 10))
                 observed_pixels.append(px)
@@ -316,6 +316,211 @@ class DocIntelWorkerTests(unittest.TestCase):
                 data={"lang_hint": "eng+unknown"},
             )
             self.assertEqual(resp.status_code, 400)
+
+    def test_cancel_endpoint_auth_and_job_matching(self):
+        import app.main as worker_main
+        import threading
+        client = TestClient(app)
+        with mock.patch.dict(os.environ, {"DOC_INTEL_WORKER_TOKEN": "test-internal-secret"}):
+            # Missing/wrong token rejected
+            self.assertEqual(client.post("/internal/v1/cancel/42").status_code, 401)
+            self.assertEqual(client.post("/internal/v1/cancel/42", headers={"X-Worker-Token": "wrong"}).status_code, 401)
+
+            # Simulate active job 42
+            ev = threading.Event()
+            with worker_main._ACTIVE_LOCK:
+                worker_main._ACTIVE_JOB_ID = "42"
+                worker_main._ACTIVE_CANCEL_EVENT = ev
+            try:
+                # Wrong job ID never sets event
+                wrong = client.post("/internal/v1/cancel/99", headers={"X-Worker-Token": "test-internal-secret"})
+                self.assertEqual(wrong.status_code, 200)
+                self.assertFalse(wrong.json()["cancelled"])
+                self.assertFalse(ev.is_set())
+
+                # Matching job ID sets cancel event
+                ok = client.post("/internal/v1/cancel/42", headers={"X-Worker-Token": "test-internal-secret"})
+                self.assertEqual(ok.status_code, 200)
+                self.assertTrue(ok.json()["cancelled"])
+                self.assertTrue(ev.is_set())
+            finally:
+                with worker_main._ACTIVE_LOCK:
+                    worker_main._ACTIVE_JOB_ID = None
+                    worker_main._ACTIVE_CANCEL_EVENT = None
+
+    def test_doc_conversion_forwards_cancel_and_timeout(self):
+        doc_bytes = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+        captured = {}
+
+        def fake_convert(doc_path, out_dir, timeout_sec=30.0, cancel_event=None):
+            captured["timeout_sec"] = timeout_sec
+            captured["cancel_event"] = cancel_event
+            return None, "CANCELLED"
+
+        ev = threading.Event()
+        with mock.patch("app.processor.convert_doc_to_pdf_isolated", side_effect=fake_convert):
+            res = process_document_bytes(doc_bytes, "legacy.doc", deadline_sec=12.5, cancel_event=ev)
+        self.assertEqual(res.status, JobStatus.CANCELLED)
+        self.assertIs(captured["cancel_event"], ev)
+        self.assertGreater(captured["timeout_sec"], 0.0)
+        self.assertLessEqual(captured["timeout_sec"], 12.5)
+
+        # Exhausted budget rejects BEFORE calling LibreOffice
+        with mock.patch("app.processor.convert_doc_to_pdf_isolated") as mock_conv:
+            res_exp = process_document_bytes(doc_bytes, "legacy.doc", deadline_sec=0.0, cancel_event=ev)
+        self.assertEqual(res_exp.status, JobStatus.FAILED)
+        self.assertEqual(res_exp.error_code, "JOB_TIMEOUT")
+        mock_conv.assert_not_called()
+
+    def test_remaining_deadline_boundary_never_extends_budget(self):
+        import subprocess
+        import sys
+        from app.ocr_engine import _run_cancellable
+
+        # Zero / negative budget never spawns a subprocess
+        with mock.patch("app.ocr_engine.subprocess.Popen") as mock_popen:
+            with self.assertRaises(subprocess.TimeoutExpired):
+                _run_cancellable([sys.executable, "-c", "pass"], timeout_sec=0.0)
+            with self.assertRaises(subprocess.TimeoutExpired):
+                _run_cancellable([sys.executable, "-c", "pass"], timeout_sec=-0.2)
+        mock_popen.assert_not_called()
+
+        # Sub-0.5s timeout is honored strictly (no min 0.5s/1s extension)
+        t0 = time.monotonic()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            _run_cancellable([sys.executable, "-c", "import time; time.sleep(5)"], timeout_sec=0.2)
+        elapsed = time.monotonic() - t0
+        self.assertLess(elapsed, 0.45, f"Sub-0.5s budget was extended: elapsed={elapsed:.3f}s")
+
+    @staticmethod
+    def _is_pid_alive(pid: int) -> bool:
+        if os.name == "nt":
+            import ctypes
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            STILL_ACTIVE = 259
+            kernel32 = ctypes.windll.kernel32
+            handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+            if not handle:
+                return False
+            try:
+                exit_code = ctypes.c_ulong()
+                if kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                    return exit_code.value == STILL_ACTIVE
+                return False
+            finally:
+                kernel32.CloseHandle(handle)
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+
+    def _run_cancellable_sleeper(self, cancel_event, timeout_sec: float = 10.0, pid_file: str = ""):
+        import sys
+        from app.ocr_engine import _run_cancellable
+
+        script = (
+            "import os, time; "
+            f"open({pid_file!r}, 'w').write(str(os.getpid())) if {bool(pid_file)} else None; "
+            "time.sleep(30)"
+        )
+        return _run_cancellable([sys.executable, "-c", script], timeout_sec=timeout_sec, cancel_event=cancel_event)
+
+    def test_real_subprocess_cancel_and_timeout_terminate_pid_and_release_semaphore(self):
+        import tempfile
+        import app.main as worker_main
+        from app.ocr_engine import JobCancelledError
+        from app.security import bounded_temp_dir
+
+        # 1. Direct real subprocess cancel kills PID and bounded_temp_dir cleans up
+        with tempfile.TemporaryDirectory() as outer:
+            pid_file = os.path.join(outer, "child.pid")
+            ev = threading.Event()
+            seen_tmp = []
+
+            def worker_fn():
+                with bounded_temp_dir() as td:
+                    seen_tmp.append(td)
+                    with self.assertRaises(JobCancelledError):
+                        self._run_cancellable_sleeper(ev, timeout_sec=10.0, pid_file=pid_file)
+
+            t = threading.Thread(target=worker_fn)
+            t.start()
+            for _ in range(50):
+                if os.path.exists(pid_file) and open(pid_file).read().strip():
+                    break
+                time.sleep(0.05)
+            pid = int(open(pid_file).read().strip())
+            self.assertTrue(self._is_pid_alive(pid))
+            ev.set()
+            t.join(timeout=5.0)
+            self.assertFalse(t.is_alive())
+            self.assertFalse(self._is_pid_alive(pid), f"Child PID {pid} survived cancellation")
+            self.assertTrue(seen_tmp and not os.path.exists(seen_tmp[0]), "Temp dir was not cleaned up")
+
+        # 2. HTTP /internal/v1/cancel kills active child PID, releases semaphore, and next job succeeds
+        with tempfile.TemporaryDirectory() as outer:
+            pid_file = os.path.join(outer, "http_child.pid")
+            started = threading.Event()
+            client = TestClient(app)
+
+            def sleeper_ocr(image_path, page_w, page_h, langs="eng", timeout_sec=60.0, cancel_event=None):
+                started.set()
+                try:
+                    self._run_cancellable_sleeper(cancel_event, timeout_sec=timeout_sec, pid_file=pid_file)
+                    return "SHOULD_NOT_COMPLETE", [], 99.0, []
+                except JobCancelledError:
+                    return "", [], None, ["CANCELLED"]
+
+            img_bytes = _make_image("PNG")
+            pdf_bytes = _make_minimal_pdf_with_text(["Next job native text content after cancel 12345"])
+            result_holder = {}
+
+            def run_active():
+                result_holder["resp"] = client.post(
+                    "/internal/v1/process",
+                    headers={"X-Worker-Token": "test-internal-secret"},
+                    files={"file": ("scan.png", img_bytes, "image/png")},
+                    data={"document_id": "d77", "job_id": "77"},
+                )
+
+            with mock.patch.dict(os.environ, {"DOC_INTEL_WORKER_TOKEN": "test-internal-secret"}):
+                with mock.patch("app.processor.detect_orientation_deg", return_value=0), \
+                     mock.patch("app.processor.run_tesseract_ocr", side_effect=sleeper_ocr):
+                    th = threading.Thread(target=run_active)
+                    th.start()
+                    self.assertTrue(started.wait(timeout=5.0))
+                    for _ in range(50):
+                        if os.path.exists(pid_file) and open(pid_file).read().strip():
+                            break
+                        time.sleep(0.05)
+                    pid = int(open(pid_file).read().strip())
+                    self.assertTrue(self._is_pid_alive(pid))
+
+                    cancel_resp = client.post(
+                        "/internal/v1/cancel/77",
+                        headers={"X-Worker-Token": "test-internal-secret"},
+                    )
+                    self.assertEqual(cancel_resp.status_code, 200)
+                    self.assertTrue(cancel_resp.json()["cancelled"])
+                    th.join(timeout=6.0)
+                    self.assertFalse(th.is_alive())
+
+                self.assertFalse(self._is_pid_alive(pid), f"HTTP-cancelled PID {pid} still alive")
+                self.assertEqual(result_holder["resp"].status_code, 200)
+                self.assertEqual(result_holder["resp"].json()["status"], "CANCELLED")
+                self.assertFalse(worker_main._JOB_SEMAPHORE.locked(), "Semaphore leaked after cancel")
+
+                # Subsequent job completes cleanly
+                next_resp = client.post(
+                    "/internal/v1/process",
+                    headers={"X-Worker-Token": "test-internal-secret"},
+                    files={"file": ("next.pdf", pdf_bytes, "application/pdf")},
+                    data={"document_id": "d78", "job_id": "78"},
+                )
+                self.assertEqual(next_resp.status_code, 200)
+                self.assertEqual(next_resp.json()["status"], "COMPLETED")
+                self.assertFalse(worker_main._JOB_SEMAPHORE.locked())
 
 
 if __name__ == "__main__":

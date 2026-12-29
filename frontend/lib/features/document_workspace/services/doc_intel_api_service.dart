@@ -145,6 +145,7 @@ class DocIntelApiService {
       final response = await _dio.post(
         '/api/v1/orders/$orderId/intel-documents/$documentId/process',
         queryParameters: langHint != null && langHint.isNotEmpty ? {'langHint': langHint} : null,
+        options: Options(receiveTimeout: const Duration(seconds: 260)),
       );
       final raw = response.data is String ? jsonDecode(response.data as String) : response.data;
       return DocIntelJobStatus.fromJson(raw as Map<String, dynamic>);
@@ -162,6 +163,7 @@ class DocIntelApiService {
       final response = await _dio.post(
         '/api/v1/orders/$orderId/intel-documents/$documentId/retry',
         queryParameters: langHint != null && langHint.isNotEmpty ? {'langHint': langHint} : null,
+        options: Options(receiveTimeout: const Duration(seconds: 260)),
       );
       final raw = response.data is String ? jsonDecode(response.data as String) : response.data;
       return DocIntelJobStatus.fromJson(raw as Map<String, dynamic>);

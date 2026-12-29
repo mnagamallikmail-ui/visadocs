@@ -41,8 +41,18 @@ class _DocIntelWorkspaceBarWidgetState extends State<DocIntelWorkspaceBarWidget>
   static const List<String> _allowedExtensions = [
     'pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'bmp', 'tif', 'tiff'
   ];
+  static const List<MapEntry<String, String?>> _langOptions = [
+    MapEntry('Auto (All 6)', null),
+    MapEntry('English', 'eng'),
+    MapEntry('English + Telugu', 'eng+tel'),
+    MapEntry('English + Hindi', 'eng+hin'),
+    MapEntry('English + Tamil', 'eng+tam'),
+    MapEntry('English + Kannada', 'eng+kan'),
+    MapEntry('English + Malayalam', 'eng+mal'),
+  ];
 
   DocIntelFieldOverlayController? _ownedController;
+  String? _selectedLangHint;
 
   DocIntelFieldOverlayController get _ctrl => widget.controller ?? _ownedController!;
 
@@ -222,6 +232,31 @@ class _DocIntelWorkspaceBarWidgetState extends State<DocIntelWorkspaceBarWidget>
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       ),
                     ),
+                  if (!widget.isReadOnly)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        border: Border.all(color: const Color(0xFFD0D5DD)),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String?>(
+                          key: const Key('doc_intel_lang_hint_dropdown'),
+                          value: _selectedLangHint,
+                          isDense: true,
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF344054)),
+                          items: [
+                            for (final opt in _langOptions)
+                              DropdownMenuItem<String?>(
+                                value: opt.value,
+                                child: Text(opt.key, style: const TextStyle(fontSize: 11)),
+                              ),
+                          ],
+                          onChanged: (val) => setState(() => _selectedLangHint = val),
+                        ),
+                      ),
+                    ),
                   IconButton(
                     key: const Key('doc_intel_refresh_btn'),
                     onPressed: _ctrl.isLoading ? null : _ctrl.refresh,
@@ -254,10 +289,10 @@ class _DocIntelWorkspaceBarWidgetState extends State<DocIntelWorkspaceBarWidget>
                               if (_ctrl.busyDocId != null) return;
                               switch (action) {
                                 case 'process':
-                                  _ctrl.processDocument(doc.id);
+                                  _ctrl.processDocument(doc.id, langHint: _selectedLangHint);
                                   break;
                                 case 'retry':
-                                  _ctrl.retryDocument(doc.id);
+                                  _ctrl.retryDocument(doc.id, langHint: _selectedLangHint);
                                   break;
                                 case 'cancel':
                                   _ctrl.cancelDocumentJob(doc.id);

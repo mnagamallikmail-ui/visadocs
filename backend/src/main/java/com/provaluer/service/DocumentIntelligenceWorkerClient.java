@@ -32,7 +32,8 @@ public class DocumentIntelligenceWorkerClient {
 
     public static final String EXPECTED_SCHEMA_VERSION = "1.0";
     public static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
-    public static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(130);
+    public static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(250);
+    public static final Duration CANCEL_TIMEOUT = Duration.ofSeconds(3);
 
     public static class WorkerClientException extends RuntimeException {
         private final String errorCode;
@@ -103,6 +104,33 @@ public class DocumentIntelligenceWorkerClient {
     public boolean isConfigured() {
         return workerUrl != null && !workerUrl.isBlank()
                 && workerToken != null && !workerToken.isBlank();
+    }
+
+    /**
+     * Best-effort cooperative cancellation for the currently running worker job.
+     * Never throws; returns true only if the worker acknowledged cancelling the matching jobId.
+     */
+    public boolean cancelActiveJob(Long jobId) {
+        if (!isConfigured() || jobId == null) {
+            return false;
+        }
+        try {
+            String targetUrl = workerUrl.replaceAll("/+$", "") + "/internal/v1/cancel/" + jobId;
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(targetUrl))
+                    .timeout(CANCEL_TIMEOUT)
+                    .header("X-Worker-Token", workerToken.trim())
+                    .POST(HttpRequest.BodyPublishers.noBody())
+                    .build();
+            HttpResponse<String> resp = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (resp.statusCode() == 200 && resp.body() != null) {
+                JsonNode root = objectMapper.readTree(resp.body());
+                return root.path("cancelled").asBoolean(false);
+            }
+        } catch (Exception e) {
+            log.warn("DocIntel worker cancel signal failed for jobId={}: {}", jobId, e.getClass().getSimpleName());
+        }
+        return false;
     }
 
     public WorkerResponse processDocument(
