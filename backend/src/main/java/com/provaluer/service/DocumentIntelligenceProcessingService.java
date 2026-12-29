@@ -45,7 +45,13 @@ public class DocumentIntelligenceProcessingService {
             int candidatesCreated,
             boolean idempotentReplay,
             LocalDateTime startedAt,
-            LocalDateTime completedAt
+            LocalDateTime completedAt,
+            String stage,
+            Integer currentPage,
+            Integer totalPages,
+            Integer completedPages,
+            Integer progressPercent,
+            Long updatedAtMs
     ) {}
 
     private record PreparedJob(
@@ -263,7 +269,23 @@ public class DocumentIntelligenceProcessingService {
         DocIntelJob job = jobRepository.findFirstByDocumentIdOrderByCreatedAtDesc(doc.getId())
                 .orElseThrow(() -> new NoSuchElementException("Job not found for document"));
         int pages = pageRepository.findByDocumentIdOrderByPageNumberAsc(doc.getId()).size();
-        return toView(job, pages, 0, false);
+        JobStatusView base = toView(job, pages, 0, false);
+        // Query ephemeral worker progress OUTSIDE any DB lock/transaction; never fail /job status.
+        if ("PROCESSING".equals(base.status())) {
+            DocumentIntelligenceWorkerClient.WorkerProgress p = workerClient.fetchActiveProgress(base.jobId());
+            if (p != null) {
+                return new JobStatusView(
+                        base.jobId(), base.orderId(), base.documentId(),
+                        base.status(), base.attempts(), base.maxAttempts(),
+                        base.errorCode(), base.errorMessage(),
+                        base.pagesPersisted(), base.candidatesCreated(), base.idempotentReplay(),
+                        base.startedAt(), base.completedAt(),
+                        p.stage(), p.currentPage(), p.totalPages(),
+                        p.completedPages(), p.progressPercent(), p.updatedAtMs()
+                );
+            }
+        }
+        return base;
     }
 
     /**
@@ -582,12 +604,16 @@ public class DocumentIntelligenceProcessingService {
     }
 
     private JobStatusView toView(DocIntelJob job, int pages, int candidates, boolean idempotentReplay) {
+        Integer pct = "COMPLETED".equals(job.getStatus()) ? 100 : null;
         return new JobStatusView(
                 job.getId(), job.getOrderId(), job.getDocumentId(),
                 job.getStatus(), job.getAttempts(), job.getMaxAttempts(),
                 job.getErrorCode(), job.getErrorMessage(),
                 pages, candidates, idempotentReplay,
-                job.getStartedAt(), job.getCompletedAt()
+                job.getStartedAt(), job.getCompletedAt(),
+                "COMPLETED".equals(job.getStatus()) ? "COMPLETED" : null,
+                null, pages > 0 ? pages : null, pages > 0 ? pages : null,
+                pct, null
         );
     }
 }

@@ -62,7 +62,7 @@ class DocIntelApiService {
       final raw = response.data is String ? jsonDecode(response.data as String) : response.data;
       return DocIntelActionResponse.fromJson(raw as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw _mapError(e, 'Failed to confirm candidate');
+      throw _mapError(e, 'Failed to confirm candidate', isDraftMutation: true);
     }
   }
 
@@ -83,7 +83,7 @@ class DocIntelApiService {
       final raw = response.data is String ? jsonDecode(response.data as String) : response.data;
       return DocIntelActionResponse.fromJson(raw as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw _mapError(e, 'Failed to reject candidate');
+      throw _mapError(e, 'Failed to reject candidate', isDraftMutation: true);
     }
   }
 
@@ -104,7 +104,7 @@ class DocIntelApiService {
       final raw = response.data is String ? jsonDecode(response.data as String) : response.data;
       return DocIntelActionResponse.fromJson(raw as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw _mapError(e, 'Failed to reopen candidate');
+      throw _mapError(e, 'Failed to reopen candidate', isDraftMutation: true);
     }
   }
 
@@ -145,12 +145,15 @@ class DocIntelApiService {
       final response = await _dio.post(
         '/api/v1/orders/$orderId/intel-documents/$documentId/process',
         queryParameters: langHint != null && langHint.isNotEmpty ? {'langHint': langHint} : null,
-        options: Options(receiveTimeout: const Duration(seconds: 260)),
+        options: Options(
+          sendTimeout: const Duration(seconds: 260),
+          receiveTimeout: const Duration(seconds: 260),
+        ),
       );
       final raw = response.data is String ? jsonDecode(response.data as String) : response.data;
       return DocIntelJobStatus.fromJson(raw as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw _mapError(e, 'Failed to process document');
+      throw _mapError(e, 'Failed to process document', isProcessing: true);
     }
   }
 
@@ -163,12 +166,15 @@ class DocIntelApiService {
       final response = await _dio.post(
         '/api/v1/orders/$orderId/intel-documents/$documentId/retry',
         queryParameters: langHint != null && langHint.isNotEmpty ? {'langHint': langHint} : null,
-        options: Options(receiveTimeout: const Duration(seconds: 260)),
+        options: Options(
+          sendTimeout: const Duration(seconds: 260),
+          receiveTimeout: const Duration(seconds: 260),
+        ),
       );
       final raw = response.data is String ? jsonDecode(response.data as String) : response.data;
       return DocIntelJobStatus.fromJson(raw as Map<String, dynamic>);
     } on DioException catch (e) {
-      throw _mapError(e, 'Failed to retry document processing');
+      throw _mapError(e, 'Failed to retry document processing', isProcessing: true);
     }
   }
 
@@ -235,7 +241,12 @@ class DocIntelApiService {
     }
   }
 
-  DocIntelApiException _mapError(DioException e, String fallback) {
+  DocIntelApiException _mapError(
+    DioException e,
+    String fallback, {
+    bool isDraftMutation = false,
+    bool isProcessing = false,
+  }) {
     final code = e.response?.statusCode;
     final data = e.response?.data;
     String msg = fallback;
@@ -253,7 +264,13 @@ class DocIntelApiService {
         msg = data;
       }
     } else if (code == null) {
-      msg = 'Network error. Your draft correction has been preserved.';
+      if (isDraftMutation) {
+        msg = 'Network error. Your draft correction has been preserved.';
+      } else if (isProcessing) {
+        msg = 'Connection interrupted or request timed out. Checking document processing status.';
+      } else {
+        msg = 'Connection interrupted or request timed out. Please refresh and try again.';
+      }
     }
     return DocIntelApiException(statusCode: code, message: msg);
   }

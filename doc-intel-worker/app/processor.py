@@ -5,7 +5,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 import zipfile
-from typing import List, Optional
+from typing import Callable, List, Optional
 
 from PIL import Image
 from pypdf import PdfReader
@@ -13,6 +13,7 @@ from pypdf import PdfReader
 from app.ocr_engine import (
     ALL_SIX_LANGS,
     DEFAULT_CONVERT_TIMEOUT_SEC,
+    DEFAULT_RENDER_TIMEOUT_SEC,
     DEFAULT_TESSERACT_TIMEOUT_SEC,
     JobCancelledError,
     LOW_CONFIDENCE_THRESHOLD,
@@ -119,6 +120,7 @@ def process_document_bytes(
     cancel_event: Optional[threading.Event] = None,
     deadline_sec: float = 120.0,
     lang_hint: Optional[str] = None,
+    progress_cb: Optional[Callable[..., None]] = None,
 ) -> DocumentOcrResult:
     start = time.monotonic()
     job_deadline = start + float(deadline_sec)
@@ -127,6 +129,18 @@ def process_document_bytes(
 
     def _remaining_budget() -> float:
         return job_deadline - time.monotonic()
+
+    def _emit_progress(stage: str, percent: int, current_page: Optional[int] = None, total_pages: Optional[int] = None, completed_pages: int = 0) -> None:
+        if progress_cb is not None:
+            try:
+                progress_cb(stage, max(0, min(97, int(percent))), current_page, total_pages, completed_pages)
+            except Exception:
+                pass
+
+    def _page_pct(page_index_1based: int, total_pages: int, fraction_in_page: float) -> int:
+        if total_pages <= 0:
+            return 10
+        return int(round(10.0 + (((page_index_1based - 1) + fraction_in_page) / float(total_pages)) * 85.0))
 
     def _fail(code: str, msg: str, retryable: bool = False, total_pages: int = 0, pages: Optional[List[PageResult]] = None) -> DocumentOcrResult:
         elapsed = int((time.monotonic() - start) * 1000)
@@ -191,6 +205,7 @@ def process_document_bytes(
             rem = _remaining_budget()
             if rem <= 0.0:
                 return _fail("JOB_TIMEOUT", "Processing exceeded time budget; partial output discarded.", retryable=True)
+            _emit_progress("CONVERTING_DOC", 10)
             doc_path = os.path.join(tmp_dir, "input.doc")
             with open(doc_path, "wb") as f:
                 f.write(data)
@@ -237,34 +252,40 @@ def process_document_bytes(
                 native_text = (pdf_page.extract_text() or "").strip()
                 if len(native_text) >= _MIN_NATIVE_TEXT_CHARS:
                     pages_out.append(_build_page_result(idx, ExtractionMethod.NATIVE_PDF_TEXT, native_text, avg_confidence=99.0))
+                    _emit_progress("PAGE_DONE", _page_pct(idx, total, 1.0), idx, total, len(pages_out))
                 else:
                     rem = _remaining_budget()
                     if rem <= 0.0:
                         return _fail("JOB_TIMEOUT", "Processing exceeded time budget; partial output discarded.", retryable=True, total_pages=total, pages=pages_out)
+                    _emit_progress("RENDERING_PAGE", _page_pct(idx, total, 0.05), idx, total, len(pages_out))
                     png_prefix = os.path.join(tmp_dir, f"page_{idx}")
                     try:
                         png_path = render_pdf_page_to_png(
                             pdf_path,
                             idx,
                             png_prefix,
-                            timeout_sec=min(30.0, rem),
+                            timeout_sec=min(float(DEFAULT_RENDER_TIMEOUT_SEC), rem),
                             cancel_event=cancel_event,
                         )
                     except JobCancelledError:
                         return _cancelled(total, pages_out)
                     except subprocess.TimeoutExpired:
-                        return _fail("JOB_TIMEOUT", "Processing exceeded time budget; partial output discarded.", retryable=True, total_pages=total, pages=pages_out)
+                        if _remaining_budget() <= 0.0:
+                            return _fail("JOB_TIMEOUT", "Processing exceeded time budget; partial output discarded.", retryable=True, total_pages=total, pages=pages_out)
+                        return _fail("RENDER_TIMEOUT", f"PDF page {idx} rendering exceeded time limit; partial output discarded.", retryable=True, total_pages=total, pages=pages_out)
                     if not png_path:
                         doc_warnings.append("SCANNED_PDF_ENGINE_UNAVAILABLE")
                         pages_out.append(_build_page_result(
                             idx, ExtractionMethod.UNAVAILABLE, native_text,
                             warnings=["ENGINE_UNAVAILABLE:pdftoppm_or_tesseract_not_installed"],
                         ))
+                        _emit_progress("PAGE_DONE", _page_pct(idx, total, 1.0), idx, total, len(pages_out))
                         continue
                     with Image.open(png_path) as img:
                         rem = _remaining_budget()
                         if rem <= 0.0:
                             return _fail("JOB_TIMEOUT", "Processing exceeded time budget; partial output discarded.", retryable=True, total_pages=total, pages=pages_out)
+                        _emit_progress("ORIENTATION_DETECT", _page_pct(idx, total, 0.30), idx, total, len(pages_out))
                         try:
                             angle = detect_orientation_deg(
                                 png_path,
@@ -280,6 +301,7 @@ def process_document_bytes(
                     rem = _remaining_budget()
                     if rem <= 0.0:
                         return _fail("JOB_TIMEOUT", "Processing exceeded time budget; partial output discarded.", retryable=True, total_pages=total, pages=pages_out)
+                    _emit_progress("OCR_PAGE", _page_pct(idx, total, 0.50), idx, total, len(pages_out))
                     scripts_hint = detect_scripts(native_text)
                     langs = normalized_lang_hint or (resolve_tesseract_langs(scripts_hint) if scripts_hint else ALL_SIX_LANGS)
                     ocr_text, blocks, avg_conf, ocr_warns = run_tesseract_ocr(
@@ -299,6 +321,7 @@ def process_document_bytes(
                         width_px=pw, height_px=ph, rotation_applied_deg=angle,
                         avg_confidence=avg_conf, blocks=blocks, warnings=ocr_warns, tess_langs=langs,
                     ))
+                    _emit_progress("PAGE_DONE", _page_pct(idx, total, 1.0), idx, total, len(pages_out))
 
         elif ext in {"png", "jpg", "jpeg", "bmp", "tif", "tiff"}:
             try:
@@ -334,6 +357,7 @@ def process_document_bytes(
                     rem = _remaining_budget()
                     if rem <= 0.0:
                         return _fail("JOB_TIMEOUT", "Processing exceeded time budget.", retryable=True, total_pages=total, pages=pages_out)
+                    _emit_progress("ORIENTATION_DETECT", _page_pct(idx, total, 0.25), idx, total, len(pages_out))
                     try:
                         angle = detect_orientation_deg(
                             frame_path,
@@ -350,6 +374,7 @@ def process_document_bytes(
                     rem = _remaining_budget()
                     if rem <= 0.0:
                         return _fail("JOB_TIMEOUT", "Processing exceeded time budget.", retryable=True, total_pages=total, pages=pages_out)
+                    _emit_progress("OCR_PAGE", _page_pct(idx, total, 0.50), idx, total, len(pages_out))
                     ocr_text, blocks, avg_conf, ocr_warns = run_tesseract_ocr(
                         frame_path,
                         fw,
@@ -370,7 +395,9 @@ def process_document_bytes(
                         width_px=fw, height_px=fh, rotation_applied_deg=angle,
                         avg_confidence=avg_conf, blocks=blocks, warnings=ocr_warns, tess_langs=active_langs,
                     ))
+                    _emit_progress("PAGE_DONE", _page_pct(idx, total, 1.0), idx, total, len(pages_out))
 
+    _emit_progress("SAVING_RESULTS", 97, len(pages_out) if pages_out else None, len(pages_out) if pages_out else None, len(pages_out))
     elapsed = int((time.monotonic() - start) * 1000)
     log_safe_event("job_completed", doc_id=document_id, job_id=job_id, ext=ext, pages=len(pages_out), ms=elapsed)
     return DocumentOcrResult(

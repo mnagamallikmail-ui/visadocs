@@ -522,6 +522,60 @@ class DocIntelWorkerTests(unittest.TestCase):
                 self.assertEqual(next_resp.json()["status"], "COMPLETED")
                 self.assertFalse(worker_main._JOB_SEMAPHORE.locked())
 
+    def test_render_timeout_distinct_from_job_timeout(self):
+        import subprocess
+        from app.ocr_engine import DEFAULT_RENDER_TIMEOUT_SEC
+
+        self.assertGreaterEqual(DEFAULT_RENDER_TIMEOUT_SEC, 120.0)
+        # Blank-page PDF forces scanned path -> render_pdf_page_to_png
+        writer = PdfWriter()
+        writer.add_blank_page(width=612, height=792)
+        buf = io.BytesIO()
+        writer.write(buf)
+        blank_pdf = buf.getvalue()
+
+        with mock.patch("app.processor.render_pdf_page_to_png", side_effect=subprocess.TimeoutExpired(cmd="pdftoppm", timeout=1.0)):
+            res = process_document_bytes(blank_pdf, "scan.pdf", deadline_sec=240.0)
+        self.assertEqual(res.status, JobStatus.FAILED)
+        self.assertEqual(res.error_code, "RENDER_TIMEOUT")
+        self.assertTrue(res.retryable)
+
+    def test_progress_endpoint_auth_monotonic_and_job_isolation(self):
+        import app.main as worker_main
+
+        client = TestClient(app)
+        with mock.patch.dict(os.environ, {"DOC_INTEL_WORKER_TOKEN": "test-internal-secret"}):
+            # Missing / invalid token rejected
+            self.assertEqual(client.get("/internal/v1/progress/55").status_code, 401)
+            self.assertEqual(client.get("/internal/v1/progress/55", headers={"X-Worker-Token": "bad"}).status_code, 401)
+
+            # Idle returns active: false
+            idle = client.get("/internal/v1/progress/55", headers={"X-Worker-Token": "test-internal-secret"})
+            self.assertEqual(idle.status_code, 200)
+            self.assertFalse(idle.json()["active"])
+
+            with worker_main._ACTIVE_LOCK:
+                worker_main._ACTIVE_JOB_ID = "55"
+                worker_main._ACTIVE_PROGRESS = None
+            try:
+                worker_main._update_active_progress("55", "RENDERING_PAGE", 20, current_page=1, total_pages=5, completed_pages=0)
+                worker_main._update_active_progress("55", "OCR_PAGE", 10, current_page=1, total_pages=5, completed_pages=0)  # attempt to regress
+                worker_main._update_active_progress("55", "SAVING_RESULTS", 100, current_page=5, total_pages=5, completed_pages=5)  # clamped <=97
+
+                # Wrong job never sees active progress
+                wrong = client.get("/internal/v1/progress/99", headers={"X-Worker-Token": "test-internal-secret"})
+                self.assertFalse(wrong.json()["active"])
+
+                ok = client.get("/internal/v1/progress/55", headers={"X-Worker-Token": "test-internal-secret"}).json()
+                self.assertTrue(ok["active"])
+                self.assertEqual(ok["job_id"], "55")
+                self.assertEqual(ok["percent"], 97)  # Never 100% before DB persistence
+                self.assertNotIn("text", ok)
+            finally:
+                with worker_main._ACTIVE_LOCK:
+                    worker_main._ACTIVE_JOB_ID = None
+                    worker_main._ACTIVE_PROGRESS = None
+
 
 if __name__ == "__main__":
     unittest.main()

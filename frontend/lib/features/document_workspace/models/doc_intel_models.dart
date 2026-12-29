@@ -239,6 +239,12 @@ class DocIntelJobStatus {
   final int pagesPersisted;
   final int candidatesCreated;
   final bool idempotentReplay;
+  final String? stage;
+  final int? currentPage;
+  final int? totalPages;
+  final int? completedPages;
+  final int? progressPercent;
+  final int? updatedAtMs;
 
   const DocIntelJobStatus({
     required this.jobId,
@@ -252,7 +258,52 @@ class DocIntelJobStatus {
     this.pagesPersisted = 0,
     this.candidatesCreated = 0,
     this.idempotentReplay = false,
+    this.stage,
+    this.currentPage,
+    this.totalPages,
+    this.completedPages,
+    this.progressPercent,
+    this.updatedAtMs,
   });
+
+  bool get isActive => status == 'QUEUED' || status == 'PROCESSING';
+  bool get isCompleted => status == 'COMPLETED';
+  bool get isTerminal => status == 'COMPLETED' || status == 'FAILED' || status == 'CANCELLED';
+
+  String get stageDisplayLabel {
+    switch ((stage ?? '').toUpperCase()) {
+      case 'VALIDATING':
+        return 'Validating document';
+      case 'CONVERTING_DOC':
+        return 'Converting legacy .doc';
+      case 'RENDERING_PAGE':
+        return 'Rendering page';
+      case 'ORIENTATION_DETECT':
+        return 'Detecting orientation';
+      case 'OCR_PAGE':
+        return 'Running OCR';
+      case 'PAGE_DONE':
+        return 'Processed page';
+      case 'SAVING_RESULTS':
+        return 'Saving results';
+      case 'COMPLETED':
+        return 'Completed';
+      default:
+        return status;
+    }
+  }
+
+  String get progressSummary {
+    if (isCompleted) {
+      return 'Completed | 100%';
+    }
+    if (progressPercent == null) {
+      return 'Processing — progress unavailable';
+    }
+    final hasPages = currentPage != null && totalPages != null && totalPages! > 0;
+    final pageText = hasPages ? ': page $currentPage of $totalPages' : '';
+    return '$stageDisplayLabel$pageText | $progressPercent%';
+  }
 
   factory DocIntelJobStatus.fromJson(Map<String, dynamic> json) {
     return DocIntelJobStatus(
@@ -267,6 +318,12 @@ class DocIntelJobStatus {
       pagesPersisted: (json['pagesPersisted'] as num?)?.toInt() ?? 0,
       candidatesCreated: (json['candidatesCreated'] as num?)?.toInt() ?? 0,
       idempotentReplay: json['idempotentReplay'] as bool? ?? false,
+      stage: json['stage'] as String?,
+      currentPage: (json['currentPage'] as num?)?.toInt(),
+      totalPages: (json['totalPages'] as num?)?.toInt(),
+      completedPages: (json['completedPages'] as num?)?.toInt(),
+      progressPercent: (json['progressPercent'] as num?)?.toInt(),
+      updatedAtMs: (json['updatedAtMs'] as num?)?.toInt(),
     );
   }
 }

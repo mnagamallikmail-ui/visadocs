@@ -346,6 +346,62 @@ class _DocIntelWorkspaceBarWidgetState extends State<DocIntelWorkspaceBarWidget>
                     ),
                 ],
               ),
+              if (_ctrl.busyDocId != null || (_ctrl.activeProgress != null && _ctrl.activeProgress!.isActive)) ...[
+                const SizedBox(height: 6),
+                Builder(builder: (_) {
+                  final prog = _ctrl.activeProgress;
+                  final activeDocId = prog?.documentId ?? _ctrl.busyDocId;
+                  final pct = prog?.progressPercent;
+                  final label = prog != null
+                      ? prog.progressSummary
+                      : 'Processing — progress unavailable';
+                  return Container(
+                    key: const Key('doc_intel_progress_bar'),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0F9FF),
+                      border: Border.all(color: const Color(0xFFB9E6FE)),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                label,
+                                key: const Key('doc_intel_progress_label'),
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF026AA2)),
+                              ),
+                            ),
+                            if (!widget.isReadOnly && activeDocId != null)
+                              TextButton(
+                                key: Key('doc_intel_progress_cancel_$activeDocId'),
+                                onPressed: () => _ctrl.cancelDocumentJob(activeDocId),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: const Text('Cancel', style: TextStyle(fontSize: 10, color: Color(0xFFB42318))),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        LinearProgressIndicator(
+                          value: pct != null ? (pct.clamp(0, 100) / 100.0) : null,
+                          minHeight: 5,
+                          borderRadius: BorderRadius.circular(4),
+                          backgroundColor: const Color(0xFFE0F2FE),
+                          color: const Color(0xFF0086C9),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
               if (_ctrl.statusMessage != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),

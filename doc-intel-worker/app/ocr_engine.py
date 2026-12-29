@@ -11,6 +11,7 @@ from app.schemas import BoundingBox, TextBlock
 
 DEFAULT_TESSERACT_TIMEOUT_SEC = int(os.environ.get("DOC_INTEL_TESS_TIMEOUT_SEC", "60"))
 DEFAULT_CONVERT_TIMEOUT_SEC = int(os.environ.get("DOC_INTEL_CONVERT_TIMEOUT_SEC", "30"))
+DEFAULT_RENDER_TIMEOUT_SEC = float(os.environ.get("DOC_INTEL_RENDER_TIMEOUT_SEC", "120.0"))
 LOW_CONFIDENCE_THRESHOLD = 60.0
 ALL_SIX_LANGS = "eng+hin+tel+tam+kan+mal"
 
@@ -198,7 +199,7 @@ def render_pdf_page_to_png(
     page_num: int,
     out_prefix: str,
     dpi: int = 180,
-    timeout_sec: float = 30.0,
+    timeout_sec: float = DEFAULT_RENDER_TIMEOUT_SEC,
     cancel_event: Optional[threading.Event] = None,
 ) -> Optional[str]:
     pdftoppm = get_pdftoppm_cmd()

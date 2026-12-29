@@ -34,6 +34,16 @@ public class DocumentIntelligenceWorkerClient {
     public static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     public static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(250);
     public static final Duration CANCEL_TIMEOUT = Duration.ofSeconds(3);
+    public static final Duration PROGRESS_TIMEOUT = Duration.ofMillis(1500);
+
+    public record WorkerProgress(
+            String stage,
+            Integer currentPage,
+            Integer totalPages,
+            Integer completedPages,
+            Integer progressPercent,
+            Long updatedAtMs
+    ) {}
 
     public static class WorkerClientException extends RuntimeException {
         private final String errorCode;
@@ -131,6 +141,46 @@ public class DocumentIntelligenceWorkerClient {
             log.warn("DocIntel worker cancel signal failed for jobId={}: {}", jobId, e.getClass().getSimpleName());
         }
         return false;
+    }
+
+    /**
+     * Best-effort, short-timeout read of active worker stage progress.
+     * Never throws; returns null when idle, mismatched, or temporarily unreachable.
+     */
+    public WorkerProgress fetchActiveProgress(Long jobId) {
+        if (!isConfigured() || jobId == null) {
+            return null;
+        }
+        try {
+            String targetUrl = workerUrl.replaceAll("/+$", "") + "/internal/v1/progress/" + jobId;
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(targetUrl))
+                    .timeout(PROGRESS_TIMEOUT)
+                    .header("X-Worker-Token", workerToken.trim())
+                    .GET()
+                    .build();
+            HttpResponse<String> resp = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (resp.statusCode() == 200 && resp.body() != null) {
+                JsonNode root = objectMapper.readTree(resp.body());
+                if (!root.path("active").asBoolean(false)) {
+                    return null;
+                }
+                if (!String.valueOf(jobId).equals(root.path("job_id").asText(""))) {
+                    return null;
+                }
+                return new WorkerProgress(
+                        root.path("stage").isMissingNode() || root.path("stage").isNull() ? null : root.path("stage").asText(),
+                        root.path("current_page").isInt() ? root.path("current_page").asInt() : null,
+                        root.path("total_pages").isInt() ? root.path("total_pages").asInt() : null,
+                        root.path("completed_pages").isInt() ? root.path("completed_pages").asInt() : null,
+                        root.path("percent").isInt() ? Math.max(0, Math.min(97, root.path("percent").asInt())) : null,
+                        root.path("updated_at_ms").isIntegralNumber() ? root.path("updated_at_ms").asLong() : null
+                );
+            }
+        } catch (Exception ignored) {
+            // Best-effort only: never fail authoritative /job status lookup
+        }
+        return null;
     }
 
     public WorkerResponse processDocument(
