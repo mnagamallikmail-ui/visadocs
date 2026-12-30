@@ -140,6 +140,7 @@ void main() {
     expect(find.text('Delete Document'), findsNothing);
     expect(find.text('Retry Processing'), findsNothing);
     expect(find.text('Process'), findsNothing);
+    ctrl.dispose();
   });
 }
 

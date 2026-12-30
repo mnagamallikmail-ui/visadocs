@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.provaluer.model.*;
 import com.provaluer.repository.*;
 import com.provaluer.security.UserDetailsImpl;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -18,7 +19,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.*;
 
 /**
  * Phase 3D-3 explicit Document Intelligence OCR processing orchestrator.
@@ -59,11 +62,24 @@ public class DocumentIntelligenceProcessingService {
             Long templateId,
             Long documentId,
             Long jobId,
+            int expectedAttempts,
+            LocalDateTime expectedStartedAt,
             String filename,
             byte[] decryptedBytes,
             Long actorId,
             String actorRole
     ) {}
+
+    private boolean matchesClaimedAttempt(DocIntelJob job, PreparedJob prepared) {
+        LocalDateTime actualStart = job.getStartedAt() != null ? job.getStartedAt().truncatedTo(ChronoUnit.MILLIS) : null;
+        LocalDateTime expectedStart = prepared.expectedStartedAt() != null ? prepared.expectedStartedAt().truncatedTo(ChronoUnit.MILLIS) : null;
+        return Objects.equals(job.getId(), prepared.jobId())
+                && Objects.equals(job.getDocumentId(), prepared.documentId())
+                && Objects.equals(job.getOrderId(), prepared.orderId())
+                && "PROCESSING".equals(job.getStatus())
+                && job.getAttempts() == prepared.expectedAttempts()
+                && Objects.equals(actualStart, expectedStart);
+    }
 
     private final FeatureFlagService featureFlagService;
     private final DocumentWorkspaceService documentWorkspaceService;
@@ -81,6 +97,28 @@ public class DocumentIntelligenceProcessingService {
     private final DocIntelAuditLogRepository auditLogRepository;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate txTemplate;
+    // Bounded single-worker executor matching OCR worker concurrency_limit = 1 (queue capacity = 1)
+    private ExecutorService asyncOcrExecutor = new ThreadPoolExecutor(
+            1, 1, 0L, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(1),
+            r -> {
+                Thread t = new Thread(r, "doc-intel-ocr-exec");
+                t.setDaemon(true);
+                return t;
+            },
+            new ThreadPoolExecutor.AbortPolicy()
+    );
+
+    void setAsyncOcrExecutorForTest(ExecutorService executor) {
+        this.asyncOcrExecutor = executor;
+    }
+
+    @PreDestroy
+    public void shutdownExecutor() {
+        if (asyncOcrExecutor != null) {
+            asyncOcrExecutor.shutdownNow();
+        }
+    }
 
     public DocumentIntelligenceProcessingService(
             FeatureFlagService featureFlagService,
@@ -175,6 +213,159 @@ public class DocumentIntelligenceProcessingService {
         });
 
         return triggerProcessing(orderId, docId, langHint, principal);
+    }
+
+    /**
+     * Async retry entry point for HTTP 202 Accepted dispatch.
+     * Performs reset + claim synchronously in short DB transactions, submits OCR work to
+     * bounded executor, and returns immediately without holding a browser/Tomcat thread.
+     */
+    public JobStatusView dispatchRetryAsync(Long orderId, Long docId, String langHint, UserDetailsImpl principal) {
+        resetForRetry(orderId, docId, principal);
+        return dispatchProcessingAsync(orderId, docId, langHint, principal);
+    }
+
+    /**
+     * Async processing entry point for HTTP 202 Accepted dispatch.
+     * Preserves identical RBAC, feature-flag, lock, 409 conflict, and audit guarantees as sync.
+     */
+    public JobStatusView dispatchProcessingAsync(Long orderId, Long docId, String langHint, UserDetailsImpl principal) {
+        if (principal == null || !featureFlagService.isDocIntelEnabled(principal)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Document Intelligence feature is not enabled");
+        }
+        if (!workerClient.isConfigured()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "OCR worker is not configured");
+        }
+
+        // Phase A: short DB transaction — authorize, validate, atomically claim job, decrypt bytes in memory
+        Object claimResult = txTemplate.execute(status -> claimJobInTransaction(orderId, docId, principal));
+        if (claimResult instanceof JobStatusView replay) {
+            return replay;
+        }
+        PreparedJob prepared = (PreparedJob) claimResult;
+
+        JobStatusView claimedView = txTemplate.execute(status ->
+                jobRepository.findById(prepared.jobId())
+                        .map(j -> toView(j, 0, 0, false))
+                        .orElseThrow(() -> new NoSuchElementException("Claimed job missing")));
+
+        try {
+            asyncOcrExecutor.execute(() -> runPreparedJobSafely(prepared, langHint));
+        } catch (RejectedExecutionException rex) {
+            // Never leave a job stuck in PROCESSING when the bounded queue is full or shutting down
+            txTemplate.execute(status -> recordFailure(
+                    prepared, "WORKER_BUSY",
+                    "OCR worker queue is full; please retry after the active job completes.", true));
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "OCR worker queue is full; please retry after the active job completes.");
+        }
+
+        return claimedView;
+    }
+
+    private void resetForRetry(Long orderId, Long docId, UserDetailsImpl principal) {
+        if (principal == null || !featureFlagService.isDocIntelEnabled(principal)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Document Intelligence feature is not enabled");
+        }
+        if (!workerClient.isConfigured()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "OCR worker is not configured");
+        }
+
+        txTemplate.executeWithoutResult(status -> {
+            Order order = orderRepository.findByIdForUpdate(orderId)
+                    .orElseThrow(() -> new NoSuchElementException("Order not found"));
+            documentWorkspaceService.validateOrderAccess(order, principal, "SAVE");
+            if (order.isArchivalLocked() || "CLOSED".equalsIgnoreCase(order.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.LOCKED,
+                        "Order #" + orderId + " is CLOSED/archival-locked; OCR retry is disabled.");
+            }
+            DocIntelDocument doc = documentRepository.findByIdAndOrderId(docId, orderId)
+                    .orElseThrow(() -> new NoSuchElementException("Document not found for order"));
+            DocIntelJob job = jobRepository.findFirstByDocumentIdOrderByCreatedAtDesc(doc.getId())
+                    .orElseThrow(() -> new NoSuchElementException("No OCR job found for document"));
+
+            String currentStatus = job.getStatus();
+            if ("QUEUED".equals(currentStatus) || "PROCESSING".equals(currentStatus)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Job is already " + currentStatus + "; retry blocked while active.");
+            }
+            if ("COMPLETED".equals(currentStatus)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Job is already COMPLETED; retry is only allowed for FAILED or CANCELLED jobs.");
+            }
+            if (!"FAILED".equals(currentStatus) && !"CANCELLED".equals(currentStatus)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Retry is only allowed for FAILED or CANCELLED jobs (current status: " + currentStatus + ").");
+            }
+
+            String prevCode = job.getErrorCode() != null && !job.getErrorCode().isBlank() ? job.getErrorCode() : "NONE";
+            String prevSnapshot = currentStatus + ":" + prevCode + ":ATTEMPTS_" + job.getAttempts();
+            job.setStatus("DORMANT");
+            job.setAttempts(0);
+            job.setErrorCode(null);
+            job.setErrorMessage(null);
+            job.setCompletedAt(null);
+            jobRepository.saveAndFlush(job);
+
+            auditLogRepository.save(new DocIntelAuditLog(
+                    orderId, docId, null, null,
+                    "DOC_INTEL_JOB_RETRY_REQUESTED", prevSnapshot, "DORMANT:RESET_BY_USER",
+                    principal.getId(), extractRole(principal)
+            ));
+        });
+    }
+
+    private void runPreparedJobSafely(PreparedJob prepared, String langHint) {
+        try {
+            // If cancelled or deleted while waiting in the bounded queue, never call the worker
+            Boolean stillActive = txTemplate.execute(status -> {
+                if (orderRepository.findByIdForUpdate(prepared.orderId()).isEmpty()) {
+                    return false;
+                }
+                if (documentRepository.findByIdAndOrderId(prepared.documentId(), prepared.orderId()).isEmpty()) {
+                    return false;
+                }
+                return jobRepository.findById(prepared.jobId())
+                        .map(j -> matchesClaimedAttempt(j, prepared))
+                        .orElse(false);
+            });
+            if (!Boolean.TRUE.equals(stillActive)) {
+                log.info("DocIntel skipping stale queued job attempt: orderId={} docId={} jobId={} expectedAttempt={}",
+                        prepared.orderId(), prepared.documentId(), prepared.jobId(), prepared.expectedAttempts());
+                return;
+            }
+            executePreparedJob(prepared, langHint);
+        } catch (Exception e) {
+            log.error("DocIntel async execution terminated unexpectedly: orderId={} docId={} jobId={} err={}",
+                    prepared.orderId(), prepared.documentId(), prepared.jobId(), e.getClass().getSimpleName());
+            try {
+                txTemplate.execute(status -> recordFailure(prepared, "WORKER_INTERNAL_ERROR",
+                        "Unexpected background OCR failure", true));
+            } catch (Exception ignored) {}
+        }
+    }
+
+    private JobStatusView executePreparedJob(PreparedJob prepared, String langHint) {
+        DocumentIntelligenceWorkerClient.WorkerResponse workerResp;
+        try {
+            workerResp = workerClient.processDocument(
+                    prepared.decryptedBytes(),
+                    prepared.filename(),
+                    prepared.documentId(),
+                    prepared.jobId(),
+                    langHint
+            );
+        } catch (DocumentIntelligenceWorkerClient.WorkerClientException e) {
+            return txTemplate.execute(status -> recordFailure(prepared, e.getErrorCode(), e.getMessage(), e.isRetryable()));
+        } catch (RuntimeException e) {
+            log.error("DocIntel unexpected worker dispatch error: orderId={} docId={} jobId={} err={}",
+                    prepared.orderId(), prepared.documentId(), prepared.jobId(), e.getClass().getSimpleName());
+            return txTemplate.execute(status -> recordFailure(prepared, "WORKER_INTERNAL_ERROR",
+                    "Unexpected worker dispatch failure", true));
+        }
+
+        // Phase C: short DB transaction — re-verify order/doc/job still valid, atomically persist pages & candidates
+        return txTemplate.execute(status -> persistCompletion(prepared, workerResp));
     }
 
     public JobStatusView triggerProcessing(Long orderId, Long docId, String langHint, UserDetailsImpl principal) {
@@ -393,7 +584,11 @@ public class DocumentIntelligenceProcessingService {
         job = jobRepository.saveAndFlush(job);
         job.setStatus("PROCESSING");
         job.setAttempts(job.getAttempts() + 1);
-        job.setStartedAt(LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
+        if (job.getStartedAt() != null && !now.isAfter(job.getStartedAt())) {
+            now = job.getStartedAt().plusNanos(1_000_000L);
+        }
+        job.setStartedAt(now);
         job.setCompletedAt(null);
         job.setErrorCode(null);
         job.setErrorMessage(null);
@@ -407,6 +602,7 @@ public class DocumentIntelligenceProcessingService {
 
         return new PreparedJob(
                 orderId, order.getTemplateId(), docId, job.getId(),
+                job.getAttempts(), job.getStartedAt(),
                 doc.getFilename(), decryptedBytes,
                 principal.getId(), extractRole(principal)
         );
@@ -424,9 +620,9 @@ public class DocumentIntelligenceProcessingService {
         }
 
         DocIntelJob job = jobOpt.get();
-        if (!"PROCESSING".equals(job.getStatus())) {
-            log.info("DocIntel discarding worker completion for non-PROCESSING job: jobId={} status={}",
-                    job.getId(), job.getStatus());
+        if (!matchesClaimedAttempt(job, prepared)) {
+            log.info("DocIntel discarding stale worker completion: jobId={} status={} attempt={} expectedAttempt={}",
+                    job.getId(), job.getStatus(), job.getAttempts(), prepared.expectedAttempts());
             return toView(job, 0, 0, false);
         }
 
@@ -516,12 +712,17 @@ public class DocumentIntelligenceProcessingService {
     }
 
     private JobStatusView recordFailure(PreparedJob prepared, String errorCode, String errorMessage, boolean retryable) {
+        if (orderRepository.findByIdForUpdate(prepared.orderId()).isEmpty()) {
+            throw new NoSuchElementException("Order no longer exists");
+        }
         Optional<DocIntelJob> jobOpt = jobRepository.findById(prepared.jobId());
         if (jobOpt.isEmpty()) {
             throw new NoSuchElementException("Job no longer exists");
         }
         DocIntelJob job = jobOpt.get();
-        if (!"PROCESSING".equals(job.getStatus())) {
+        if (!matchesClaimedAttempt(job, prepared)) {
+            log.info("DocIntel ignoring stale failure write: jobId={} status={} attempt={} expectedAttempt={}",
+                    job.getId(), job.getStatus(), job.getAttempts(), prepared.expectedAttempts());
             return toView(job, 0, 0, false);
         }
         return recordFailureLocked(job, prepared, errorCode, errorMessage, retryable);

@@ -56,6 +56,7 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get isUploading => _isUploading;
   int? get busyDocId => _busyDocId;
+  int? get pollingDocId => _pollingDocId;
   DocIntelJobStatus? get activeProgress => _activeProgress;
 
   @override
@@ -86,21 +87,30 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
     try {
       final status = await _api.getJobStatus(orderId: orderId, documentId: documentId);
       if (_disposed || _pollingDocId != documentId) return;
-      _activeProgress = status;
       if (status.isTerminal) {
         _stopProgressPolling();
         if (status.isCompleted) {
+          _activeProgress = status;
           _statusMessage = 'Doc #$documentId: COMPLETED | 100% (pages: ${status.pagesPersisted}, candidates: ${status.candidatesCreated})';
           _errorMessage = null;
+          _busyDocId = null;
+          await refresh();
         } else if (status.status == 'FAILED') {
-          _errorMessage = status.errorMessage ?? 'Processing failed (${status.errorCode ?? "FAILED"}).';
+          _activeProgress = null;
+          _statusMessage = null;
+          _errorMessage = _formatTerminalFailure(documentId, status);
+          _busyDocId = null;
+          await refresh(clearError: false);
         } else if (status.status == 'CANCELLED') {
+          _activeProgress = null;
+          _errorMessage = null;
           _statusMessage = 'Doc #$documentId: CANCELLED';
+          _busyDocId = null;
+          await refresh(clearError: false);
         }
-        _busyDocId = null;
-        await refresh();
         return;
       }
+      _activeProgress = status;
       _safeNotify();
     } catch (_) {
       // Progress poll failure is non-fatal; keep existing authoritative status
@@ -109,33 +119,55 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
     }
   }
 
+  String _formatTerminalFailure(int documentId, DocIntelJobStatus status) {
+    final code = status.errorCode?.trim();
+    final msg = status.errorMessage?.trim();
+    if (code != null && code.isNotEmpty && msg != null && msg.isNotEmpty) {
+      return 'Doc #$documentId failed ($code): $msg';
+    }
+    if (msg != null && msg.isNotEmpty) {
+      return 'Doc #$documentId failed: $msg';
+    }
+    if (code != null && code.isNotEmpty) {
+      return 'Doc #$documentId failed ($code).';
+    }
+    return 'Doc #$documentId processing failed.';
+  }
+
   Future<void> _reconcileAfterNetworkInterruption(int documentId) async {
     _statusMessage = 'Connection interrupted or request timed out. Checking document processing status.';
     _safeNotify();
     try {
       final status = await _api.getJobStatus(orderId: orderId, documentId: documentId);
       if (_disposed) return;
-      _activeProgress = status;
       if (status.isActive) {
+        _activeProgress = status;
         _errorMessage = null;
         _statusMessage = 'Doc #$documentId is still ${status.status}. Tracking live progress.';
         _startProgressPolling(documentId);
       } else if (status.isCompleted) {
         _stopProgressPolling();
+        _activeProgress = status;
         _errorMessage = null;
         _statusMessage = 'Doc #$documentId: COMPLETED | 100% (pages: ${status.pagesPersisted}, candidates: ${status.candidatesCreated})';
         await refresh();
       } else if (status.status == 'FAILED') {
         _stopProgressPolling();
-        _errorMessage = status.errorMessage ?? 'Processing failed (${status.errorCode ?? "FAILED"}).';
-        await refresh();
+        _activeProgress = null;
+        _statusMessage = null;
+        _errorMessage = _formatTerminalFailure(documentId, status);
+        await refresh(clearError: false);
       } else {
         _stopProgressPolling();
+        _activeProgress = null;
+        _errorMessage = null;
         _statusMessage = 'Doc #$documentId: ${status.status}';
-        await refresh();
+        await refresh(clearError: false);
       }
     } catch (_) {
       _stopProgressPolling();
+      _activeProgress = null;
+      _statusMessage = null;
       _errorMessage = 'Connection interrupted and current status could not be confirmed. Do not retry automatically; refresh status first.';
     }
     _safeNotify();
@@ -170,10 +202,12 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
 
   bool hasCandidatesForField(String fieldKey) => candidatesForField(fieldKey).isNotEmpty;
 
-  Future<void> refresh() async {
+  Future<void> refresh({bool clearError = true}) async {
     if (!enabled || _isLoading) return;
     _isLoading = true;
-    _errorMessage = null;
+    if (clearError) {
+      _errorMessage = null;
+    }
     _safeNotify();
     try {
       final results = await Future.wait([
@@ -182,6 +216,15 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
       ]);
       _documents = results[0] as List<DocIntelDocumentSummary>;
       _candidates = results[1] as List<DocIntelCandidate>;
+      // Resume live progress polling automatically after browser refresh if a job is active
+      if (_pollingDocId == null && !_disposed) {
+        for (final doc in _documents) {
+          if (doc.jobStatus == 'PROCESSING' || doc.jobStatus == 'QUEUED') {
+            _startProgressPolling(doc.id);
+            break;
+          }
+        }
+      }
     } catch (e) {
       _errorMessage = e.toString();
     } finally {
@@ -220,13 +263,41 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
     _safeNotify();
     try {
       final job = await _api.processDocument(orderId: orderId, documentId: documentId, langHint: langHint);
+      if (job.isActive) {
+        // HTTP 202 Accepted: keep polling live stage progress until terminal DB status
+        _activeProgress = job;
+        _errorMessage = null;
+        _statusMessage = 'Doc #$documentId: ${job.status}. Tracking live progress.';
+        _busyDocId = documentId;
+        _startProgressPolling(documentId);
+        await refresh(clearError: false);
+        return true;
+      }
       _stopProgressPolling();
-      _activeProgress = job;
-      _statusMessage = job.isCompleted
-          ? 'Doc #$documentId: COMPLETED | 100% (pages: ${job.pagesPersisted}, candidates: ${job.candidatesCreated})'
-          : 'Doc #$documentId: ${job.status} (pages: ${job.pagesPersisted}, candidates: ${job.candidatesCreated})';
-      _busyDocId = null;
-      await refresh();
+      if (job.isCompleted) {
+        _activeProgress = job;
+        _statusMessage = 'Doc #$documentId: COMPLETED | 100% (pages: ${job.pagesPersisted}, candidates: ${job.candidatesCreated})';
+        _errorMessage = null;
+        _busyDocId = null;
+        await refresh();
+      } else if (job.status == 'FAILED') {
+        _activeProgress = null;
+        _statusMessage = null;
+        _errorMessage = _formatTerminalFailure(documentId, job);
+        _busyDocId = null;
+        await refresh(clearError: false);
+      } else if (job.status == 'CANCELLED') {
+        _activeProgress = null;
+        _errorMessage = null;
+        _statusMessage = 'Doc #$documentId: CANCELLED';
+        _busyDocId = null;
+        await refresh(clearError: false);
+      } else {
+        _activeProgress = job;
+        _statusMessage = 'Doc #$documentId: ${job.status} (pages: ${job.pagesPersisted}, candidates: ${job.candidatesCreated})';
+        _busyDocId = null;
+        await refresh();
+      }
       return true;
     } on DocIntelApiException catch (e) {
       _busyDocId = null;
@@ -235,11 +306,15 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
         return false;
       }
       _stopProgressPolling();
+      _activeProgress = null;
+      _statusMessage = null;
       _errorMessage = e.toString();
       _safeNotify();
       return false;
     } catch (e) {
       _stopProgressPolling();
+      _activeProgress = null;
+      _statusMessage = null;
       _errorMessage = e.toString();
       _busyDocId = null;
       _safeNotify();
@@ -257,13 +332,41 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
     _safeNotify();
     try {
       final job = await _api.retryDocument(orderId: orderId, documentId: documentId, langHint: langHint);
+      if (job.isActive) {
+        // HTTP 202 Accepted: keep polling live stage progress until terminal DB status
+        _activeProgress = job;
+        _errorMessage = null;
+        _statusMessage = 'Doc #$documentId retry: ${job.status}. Tracking live progress.';
+        _busyDocId = documentId;
+        _startProgressPolling(documentId);
+        await refresh(clearError: false);
+        return true;
+      }
       _stopProgressPolling();
-      _activeProgress = job;
-      _statusMessage = job.isCompleted
-          ? 'Doc #$documentId retry: COMPLETED | 100% (pages: ${job.pagesPersisted}, candidates: ${job.candidatesCreated})'
-          : 'Doc #$documentId retry: ${job.status} (pages: ${job.pagesPersisted}, candidates: ${job.candidatesCreated})';
-      _busyDocId = null;
-      await refresh();
+      if (job.isCompleted) {
+        _activeProgress = job;
+        _statusMessage = 'Doc #$documentId retry: COMPLETED | 100% (pages: ${job.pagesPersisted}, candidates: ${job.candidatesCreated})';
+        _errorMessage = null;
+        _busyDocId = null;
+        await refresh();
+      } else if (job.status == 'FAILED') {
+        _activeProgress = null;
+        _statusMessage = null;
+        _errorMessage = _formatTerminalFailure(documentId, job);
+        _busyDocId = null;
+        await refresh(clearError: false);
+      } else if (job.status == 'CANCELLED') {
+        _activeProgress = null;
+        _errorMessage = null;
+        _statusMessage = 'Doc #$documentId retry: CANCELLED';
+        _busyDocId = null;
+        await refresh(clearError: false);
+      } else {
+        _activeProgress = job;
+        _statusMessage = 'Doc #$documentId retry: ${job.status} (pages: ${job.pagesPersisted}, candidates: ${job.candidatesCreated})';
+        _busyDocId = null;
+        await refresh();
+      }
       return true;
     } on DocIntelApiException catch (e) {
       _busyDocId = null;
@@ -272,11 +375,15 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
         return false;
       }
       _stopProgressPolling();
+      _activeProgress = null;
+      _statusMessage = null;
       _errorMessage = e.toString();
       _safeNotify();
       return false;
     } catch (e) {
       _stopProgressPolling();
+      _activeProgress = null;
+      _statusMessage = null;
       _errorMessage = e.toString();
       _busyDocId = null;
       _safeNotify();
@@ -332,12 +439,13 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
     try {
       final job = await _api.cancelDocumentJob(orderId: orderId, documentId: documentId);
       _stopProgressPolling();
-      _activeProgress = job;
+      _activeProgress = null;
+      _errorMessage = null;
       _statusMessage = 'Doc #$documentId: ${job.status}';
       if (_busyDocId == documentId) {
         _busyDocId = null;
       }
-      await refresh();
+      await refresh(clearError: false);
       return true;
     } catch (e) {
       _errorMessage = e.toString();

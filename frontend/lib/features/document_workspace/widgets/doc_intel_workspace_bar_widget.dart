@@ -391,7 +391,7 @@ class _DocIntelWorkspaceBarWidgetState extends State<DocIntelWorkspaceBarWidget>
                         ),
                         const SizedBox(height: 4),
                         LinearProgressIndicator(
-                          value: pct != null ? (pct.clamp(0, 100) / 100.0) : null,
+                          value: pct != null ? (pct.clamp(0, 100) / 100.0) : 0.0,
                           minHeight: 5,
                           borderRadius: BorderRadius.circular(4),
                           backgroundColor: const Color(0xFFE0F2FE),

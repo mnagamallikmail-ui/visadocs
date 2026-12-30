@@ -153,7 +153,9 @@ public class DocumentIntelligenceController {
             @RequestParam(value = "langHint", required = false) String langHint) {
         try {
             UserDetailsImpl principal = getCurrentPrincipal();
-            return ResponseEntity.ok(processingService.triggerProcessing(orderId, docId, langHint, principal));
+            var view = processingService.dispatchProcessingAsync(orderId, docId, langHint, principal);
+            HttpStatus status = "COMPLETED".equals(view.status()) ? HttpStatus.OK : HttpStatus.ACCEPTED;
+            return ResponseEntity.status(status).body(view);
         } catch (ResponseStatusException e) {
             return ResponseEntity.status(e.getStatusCode())
                     .body(Map.of("error", e.getReason() != null ? e.getReason() : "Request rejected"));
@@ -172,7 +174,9 @@ public class DocumentIntelligenceController {
             @RequestParam(value = "langHint", required = false) String langHint) {
         try {
             UserDetailsImpl principal = getCurrentPrincipal();
-            return ResponseEntity.ok(processingService.retryJob(orderId, docId, langHint, principal));
+            var view = processingService.dispatchRetryAsync(orderId, docId, langHint, principal);
+            HttpStatus status = "COMPLETED".equals(view.status()) ? HttpStatus.OK : HttpStatus.ACCEPTED;
+            return ResponseEntity.status(status).body(view);
         } catch (ResponseStatusException e) {
             return ResponseEntity.status(e.getStatusCode())
                     .body(Map.of("error", e.getReason() != null ? e.getReason() : "Request rejected"));
