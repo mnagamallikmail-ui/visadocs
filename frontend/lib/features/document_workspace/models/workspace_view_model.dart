@@ -221,7 +221,7 @@ class DocumentWorkspaceVm {
             // Priority 2: Generic text placeholder classification.
             // Priority 3: Key name / formula / image inference.
             // Priority 4: Fallback heuristic.
-            final explicitType = summaryItem?.type?.trim().toUpperCase();
+            final explicitType = summaryItem?.type.trim().toUpperCase();
             String fieldType = summaryItem?.type ?? 'TEXT';
             final cleanK = kUpper.replaceAll(RegExp(r'[<>\s]'), '');
             if (cleanK == 'TEXT' ||
@@ -864,7 +864,7 @@ class TableRowVm {
           // Priority 1: placeholdersSummary[keyUpper].type (Explicit template configuration always wins)
           // Priority 2: binding.fieldType (Fallback only when summary type is undeclared/empty)
           // Priority 4: Fallback TEXT
-          final summaryType = summaries[keyUpper]?.type?.trim().toUpperCase();
+          final summaryType = summaries[keyUpper]?.type.trim().toUpperCase();
           String resolvedFieldType;
           if (summaryType != null && summaryType.isNotEmpty) {
             resolvedFieldType = summaryType;

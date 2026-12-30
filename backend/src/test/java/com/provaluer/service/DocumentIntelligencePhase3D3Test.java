@@ -29,12 +29,15 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -66,6 +69,8 @@ public class DocumentIntelligencePhase3D3Test {
     private final AtomicReference<String> receivedToken = new AtomicReference<>();
     private final AtomicReference<String> responseMode = new AtomicReference<>("COMPLETED");
     private final AtomicInteger workerCallCount = new AtomicInteger(0);
+    private final AtomicReference<CountDownLatch> workerEnteredLatch = new AtomicReference<>();
+    private final AtomicReference<CountDownLatch> releaseWorkerLatch = new AtomicReference<>();
 
     private User pa;
     private User otherPa;
@@ -83,6 +88,8 @@ public class DocumentIntelligencePhase3D3Test {
         receivedToken.set(null);
         responseMode.set("COMPLETED");
         workerCallCount.set(0);
+        workerEnteredLatch.set(null);
+        releaseWorkerLatch.set(null);
 
         mockWorker = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         mockWorker.createContext("/internal/v1/process", exchange -> {
@@ -92,6 +99,19 @@ public class DocumentIntelligencePhase3D3Test {
             String bodyStr = new String(reqBytes, StandardCharsets.UTF_8);
             String docId = extractFormField(bodyStr, "document_id");
             String jobId = extractFormField(bodyStr, "job_id");
+
+            CountDownLatch entered = workerEnteredLatch.get();
+            if (entered != null) {
+                entered.countDown();
+            }
+            CountDownLatch release = releaseWorkerLatch.get();
+            if (release != null) {
+                try {
+                    release.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                }
+            }
 
             String mode = responseMode.get();
             int code = 200;
@@ -133,6 +153,10 @@ public class DocumentIntelligencePhase3D3Test {
 
     @AfterEach
     void tearDown() {
+        CountDownLatch release = releaseWorkerLatch.getAndSet(null);
+        if (release != null) {
+            release.countDown();
+        }
         if (mockWorker != null) {
             mockWorker.stop(0);
         }
@@ -256,17 +280,60 @@ public class DocumentIntelligencePhase3D3Test {
         assertEquals("DORMANT", jobRepository.findFirstByDocumentIdOrderByCreatedAtDesc(doc.id()).orElseThrow().getStatus());
         assertEquals(0, workerCallCount.get());
 
-        // Explicit trigger via HTTP POST
+        // Gate worker deterministically so we can observe PROCESSING before completion
+        CountDownLatch workerEntered = new CountDownLatch(1);
+        CountDownLatch releaseWorker = new CountDownLatch(1);
+        workerEnteredLatch.set(workerEntered);
+        releaseWorkerLatch.set(releaseWorker);
+
+        DocIntelJob dormantJob = jobRepository.findFirstByDocumentIdOrderByCreatedAtDesc(doc.id()).orElseThrow();
+
+        // Explicit trigger via HTTP POST returns HTTP 202 Accepted (Phase 6N async dispatch)
         mockMvc.perform(post("/api/v1/orders/" + draftingOrder.getId() + "/intel-documents/" + doc.id() + "/process")
                         .with(SecurityMockMvcRequestPostProcessors.user(UserDetailsImpl.build(pa))))
-                .andExpect(status().isOk());
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.jobId").value(dormantJob.getId()))
+                .andExpect(jsonPath("$.documentId").value(doc.id()))
+                .andExpect(jsonPath("$.orderId").value(draftingOrder.getId()))
+                .andExpect(jsonPath("$.attempts").value(1));
 
+        // Wait deterministically for background OCR worker call to start
+        assertTrue(workerEntered.await(5, TimeUnit.SECONDS), "Expected background OCR worker to start");
         assertEquals(TEST_TOKEN, receivedToken.get());
         assertEquals(1, workerCallCount.get());
 
-        DocIntelJob job = jobRepository.findFirstByDocumentIdOrderByCreatedAtDesc(doc.id()).orElseThrow();
+        // GET job status reports PROCESSING while worker call is in flight
+        mockMvc.perform(get("/api/v1/orders/" + draftingOrder.getId() + "/intel-documents/" + doc.id() + "/job")
+                        .with(SecurityMockMvcRequestPostProcessors.user(UserDetailsImpl.build(pa))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jobId").value(dormantJob.getId()))
+                .andExpect(jsonPath("$.status").value("PROCESSING"))
+                .andExpect(jsonPath("$.attempts").value(1));
+
+        // Allow worker to complete and poll boundedly for COMPLETED persistence
+        releaseWorker.countDown();
+        DocIntelJob job = null;
+        long deadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadlineNanos) {
+            job = jobRepository.findFirstByDocumentIdOrderByCreatedAtDesc(doc.id()).orElseThrow();
+            if ("COMPLETED".equals(job.getStatus())) {
+                break;
+            }
+            Thread.onSpinWait();
+        }
+        assertNotNull(job);
+        assertEquals(dormantJob.getId(), job.getId());
         assertEquals("COMPLETED", job.getStatus());
         assertEquals(1, job.getAttempts());
+        assertNotNull(job.getCompletedAt());
+
+        // GET job status returns COMPLETED after persistence
+        mockMvc.perform(get("/api/v1/orders/" + draftingOrder.getId() + "/intel-documents/" + doc.id() + "/job")
+                        .with(SecurityMockMvcRequestPostProcessors.user(UserDetailsImpl.build(pa))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jobId").value(dormantJob.getId()))
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.attempts").value(1));
 
         // Pages & candidates persisted with provenance + untranslated flag
         List<DocIntelPage> pages = pageRepository.findByDocumentIdOrderByPageNumberAsc(doc.id());
@@ -282,15 +349,19 @@ public class DocumentIntelligencePhase3D3Test {
         Order refreshed = orderRepository.findById(draftingOrder.getId()).orElseThrow();
         assertTrue(refreshed.getInputValues() == null || refreshed.getInputValues().isBlank());
 
-        // Second call is an idempotent replay (does not call worker again)
+        // Audit history recorded for lifecycle
+        assertFalse(auditLogRepository.findByOrderIdOrderByCreatedAtDesc(draftingOrder.getId()).isEmpty());
+
+        // Second HTTP POST call is an idempotent replay (200 OK, does not call worker again)
+        mockMvc.perform(post("/api/v1/orders/" + draftingOrder.getId() + "/intel-documents/" + doc.id() + "/process")
+                        .with(SecurityMockMvcRequestPostProcessors.user(UserDetailsImpl.build(pa))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jobId").value(dormantJob.getId()))
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.idempotentReplay").value(true));
         var replay = processingService.triggerProcessing(draftingOrder.getId(), doc.id(), null, UserDetailsImpl.build(pa));
         assertTrue(replay.idempotentReplay());
         assertEquals(1, workerCallCount.get());
-
-        // GET job status returns COMPLETED
-        mockMvc.perform(get("/api/v1/orders/" + draftingOrder.getId() + "/intel-documents/" + doc.id() + "/job")
-                        .with(SecurityMockMvcRequestPostProcessors.user(UserDetailsImpl.build(pa))))
-                .andExpect(status().isOk());
     }
 
     @Test
