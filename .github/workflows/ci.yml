@@ -1,0 +1,94 @@
+name: CI Tests (Read-Only — No Deployment)
+
+# Strictly read-only verification workflow.
+# NEVER accesses production SSH secrets, VPS hosts, or production databases.
+on:
+  push:
+    branches:
+      - master
+    paths-ignore:
+      - 'android/**'
+      - 'frontend/android/**'
+      - '**.md'
+  pull_request:
+    branches:
+      - master
+    paths-ignore:
+      - 'android/**'
+      - 'frontend/android/**'
+      - '**.md'
+
+permissions:
+  contents: read
+
+jobs:
+  worker-tests:
+    name: Python OCR Worker Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: doc-intel-worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: doc-intel-worker/requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run unit and subprocess tests
+        run: python -m unittest discover -s tests -v
+
+  backend-tests:
+    name: Spring Boot Backend Compile & DocIntel Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'gradle'
+      - name: Compile and run focused Document Intelligence tests
+        run: |
+          chmod +x gradlew
+          ./gradlew compileJava compileTestJava test \
+            --tests "com.provaluer.service.DocumentIntelligence*" \
+            --tests "com.provaluer.controller.DocumentIntelligence*"
+
+  frontend-tests:
+    name: Flutter Web Analyze & DocIntel Widget Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+      - name: Install packages
+        run: flutter pub get
+      - name: Analyze Document Intelligence modules
+        run: |
+          flutter analyze \
+            lib/features/document_workspace/models/ \
+            lib/features/document_workspace/providers/doc_intel_field_overlay_controller.dart \
+            lib/features/document_workspace/services/doc_intel_api_service.dart \
+            lib/features/document_workspace/widgets/doc_intel_workspace_bar_widget.dart
+      - name: Run Document Intelligence & heartbeat tests
+        run: |
+          flutter test \
+            test/doc_intel_phase6n_async_test.dart \
+            test/doc_intel_phase6m_status_test.dart \
+            test/doc_intel_phase5j_menu_test.dart \
+            test/doc_intel_phase3d4_test.dart \
+            test/doc_intel_phase3d5_test.dart \
+            test/doc_intel_phase3d6_test.dart \
+            test/workspace_heartbeat_test.dart
+

@@ -1,12 +1,39 @@
-name: Deploy Visadocs
+name: Deploy Visadocs (Manual Approval Required)
 
+# NO automatic deployment on push or pull request.
+# Push to master ONLY backs up code and runs read-only tests (.github/workflows/ci.yml).
+# Production deployment requires explicit manual dispatch + (recommended) GitHub
+# Environment 'production' required-reviewer approval configured in repository settings.
 on:
-  push:
-    branches:
-      - master
-    paths-ignore:
-      - 'android/**'
-      - 'frontend/android/**'
+  workflow_dispatch:
+    inputs:
+      deploy_backend:
+        description: 'Rebuild and recreate PVCBackend'
+        required: true
+        type: boolean
+        default: false
+      deploy_frontend:
+        description: 'Rebuild and recreate PVCFrontend'
+        required: true
+        type: boolean
+        default: false
+      deploy_doc_intel_worker:
+        description: 'Rebuild and recreate PVCDocIntelWorker (--profile doc-intel)'
+        required: true
+        type: boolean
+        default: false
+      reload_nginx:
+        description: 'Run nginx -t and reload host Nginx (only if config changed)'
+        required: true
+        type: boolean
+        default: false
+      confirm_deploy:
+        description: 'Type DEPLOY to confirm production deployment'
+        required: true
+        type: string
+
+permissions:
+  contents: read
 
 concurrency:
   group: production-vps-deployment
@@ -14,10 +41,28 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy to Production VPS
+    name: Controlled Deploy to Production VPS
     runs-on: ubuntu-latest
+    environment: production
 
     steps:
+      - name: Validate Explicit Confirmation & Service Scope
+        env:
+          CONFIRM_DEPLOY: ${{ inputs.confirm_deploy }}
+          DEPLOY_BE: ${{ inputs.deploy_backend }}
+          DEPLOY_FE: ${{ inputs.deploy_frontend }}
+          DEPLOY_WK: ${{ inputs.deploy_doc_intel_worker }}
+          RELOAD_NGINX: ${{ inputs.reload_nginx }}
+        run: |
+          if [ "$CONFIRM_DEPLOY" != "DEPLOY" ]; then
+            echo "Confirmation input did not equal 'DEPLOY'. Aborting."
+            exit 1
+          fi
+          if [ "$DEPLOY_BE" != "true" ] && [ "$DEPLOY_FE" != "true" ] && [ "$DEPLOY_WK" != "true" ] && [ "$RELOAD_NGINX" != "true" ]; then
+            echo "No deployment target selected. Select at least one target and re-run."
+            exit 1
+          fi
+
       - name: Setup SSH Client
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -26,7 +71,7 @@ jobs:
         run: |
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          echo "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           CLEAN_HOST=$(echo "$VPS_SSH_HOST" | tr -d '\r\n ')
           CLEAN_USER=$(echo "$VPS_SSH_USER" | tr -d '\r\n ')
@@ -43,28 +88,61 @@ jobs:
           EOF
           chmod 600 ~/.ssh/config
 
-      - name: Deploy to VPS
+      - name: Controlled VPS Deployment (Fast-Forward Only, No Prune)
+        env:
+          DEPLOY_BE: ${{ inputs.deploy_backend }}
+          DEPLOY_FE: ${{ inputs.deploy_frontend }}
+          DEPLOY_WK: ${{ inputs.deploy_doc_intel_worker }}
+          RELOAD_NGINX: ${{ inputs.reload_nginx }}
+          TAG_SUFFIX: pre-${{ github.run_id }}
         run: |
-          ssh vps-target << 'REMOTE_SCRIPT'
-            set -e
+          ssh vps-target "DEPLOY_BE='$DEPLOY_BE' DEPLOY_FE='$DEPLOY_FE' DEPLOY_WK='$DEPLOY_WK' RELOAD_NGINX='$RELOAD_NGINX' TAG_SUFFIX='$TAG_SUFFIX' bash -s" << 'REMOTE_SCRIPT'
+            set -euo pipefail
             cd /root/visadocs
-            git fetch origin
-            git reset --hard origin/master
 
-            docker exec PVCPostgres psql -U provaluer -d provaluer -c "DELETE FROM flyway_schema_history WHERE version = '11' AND success = false;" || true
+            echo "=== PRE-FLIGHT: CHECK TRACKED CLEANLINESS ==="
+            if ! git diff --quiet || ! git diff --cached --quiet; then
+              echo "VPS has uncommitted tracked changes. Stopping."
+              git status --short
+              exit 1
+            fi
 
-            docker compose up -d --build
-            docker image prune -f
-            docker builder prune -f --keep-storage 2GB
+            echo "=== FAST-FORWARD ONLY (NO git reset --hard) ==="
+            git fetch origin master
+            git merge --ff-only origin/master
+            git log -n 1 --oneline
 
-            nginx -t && systemctl reload nginx || true
+            echo "=== TAG ROLLBACK IMAGES (NO BLIND PRUNE) ==="
+            if [ "$DEPLOY_WK" = "true" ]; then
+              docker tag "$(docker inspect --format '{{.Image}}' PVCDocIntelWorker)" "visadocs-doc-intel-worker:${TAG_SUFFIX}"
+            fi
+            if [ "$DEPLOY_BE" = "true" ]; then
+              docker tag "$(docker inspect --format '{{.Image}}' PVCBackend)" "visadocs-backend:${TAG_SUFFIX}"
+            fi
+            if [ "$DEPLOY_FE" = "true" ]; then
+              docker tag "$(docker inspect --format '{{.Image}}' PVCFrontend)" "visadocs-frontend:${TAG_SUFFIX}"
+            fi
 
-            echo "=== WAITING FOR BACKEND STARTUP ==="
+            echo "=== REBUILD SELECTED SERVICES ONLY ==="
+            if [ "$DEPLOY_WK" = "true" ]; then
+              docker compose --profile doc-intel up -d --build --no-deps doc-intel-worker
+            fi
+            if [ "$DEPLOY_BE" = "true" ]; then
+              docker compose up -d --build --no-deps backend
+            fi
+            if [ "$DEPLOY_FE" = "true" ]; then
+              docker compose up -d --build --no-deps frontend
+            fi
+            if [ "$RELOAD_NGINX" = "true" ]; then
+              nginx -t && systemctl reload nginx
+            fi
+
+            echo "=== POST-DEPLOY HEALTH CHECK ==="
             sleep 15
-
-            echo "=== VPS DIAGNOSTICS ==="
-            docker compose ps
-            docker logs PVCBackend --tail 50
-            curl -i -X POST http://127.0.0.1:8082/api/v1/auth/login -H "Content-Type: application/json" -d '{"email":"superadmin@provaluer.com","password":"password"}' || true
-            curl -i -X POST https://visadocs.online/api/v1/auth/login -H "Content-Type: application/json" -d '{"email":"superadmin@provaluer.com","password":"password"}' || true
+            docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
+            if [ "$DEPLOY_WK" = "true" ]; then
+              docker exec PVCDocIntelWorker python3 -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=5).read().decode())"
+            fi
+            curl -sf -o /dev/null -w "FRONTEND_HTTP=%{http_code}\n" https://provaluer.in/
+            curl -s -o /dev/null -w "BACKEND_API_UNAUTH=%{http_code}\n" https://provaluer.in/api/v1/orders
           REMOTE_SCRIPT
