@@ -1,36 +1,41 @@
-name: Deploy Visadocs (Manual Approval Required)
+name: CI-Gated Auto Deploy (Master)
 
-# NO automatic deployment on push or pull request.
-# Push to master ONLY backs up code and runs read-only tests (.github/workflows/ci.yml).
-# Production deployment requires explicit manual dispatch + (recommended) GitHub
-# Environment 'production' required-reviewer approval configured in repository settings.
+# Safe automatic deployment pipeline:
+#   Push to master -> parallel CI test gates -> selective VPS deploy (exact SHA)
+#   -> post-deploy health check -> automatic rollback on failure.
+#
+# - Failed tests block deployment automatically.
+# - No SSH secrets exposed to any test job.
+# - Only changed services are rebuilt (worker uses --profile doc-intel).
+# - Flyway migrations stop deployment for explicit manual review.
+# - Nginx changes are never applied automatically.
+# - Active OCR jobs block recreate until idle (bounded 60s wait).
+# - Android-only / docs-only changes do not trigger deployment.
 on:
+  push:
+    branches:
+      - master
+    paths-ignore:
+      - 'android/**'
+      - 'frontend/android/**'
+      - '**.md'
   workflow_dispatch:
     inputs:
       deploy_backend:
-        description: 'Rebuild and recreate PVCBackend'
-        required: true
+        description: 'Force rebuild/recreate PVCBackend'
+        required: false
         type: boolean
         default: false
       deploy_frontend:
-        description: 'Rebuild and recreate PVCFrontend'
-        required: true
+        description: 'Force rebuild/recreate PVCFrontend'
+        required: false
         type: boolean
         default: false
       deploy_doc_intel_worker:
-        description: 'Rebuild and recreate PVCDocIntelWorker (--profile doc-intel)'
-        required: true
+        description: 'Force rebuild/recreate PVCDocIntelWorker (--profile doc-intel)'
+        required: false
         type: boolean
         default: false
-      reload_nginx:
-        description: 'Run nginx -t and reload host Nginx (only if config changed)'
-        required: true
-        type: boolean
-        default: false
-      confirm_deploy:
-        description: 'Type DEPLOY to confirm production deployment'
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -40,29 +45,88 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Controlled Deploy to Production VPS
+  worker-tests:
+    name: Gate — Python OCR Worker Tests
     runs-on: ubuntu-latest
-    environment: production
-
+    defaults:
+      run:
+        working-directory: doc-intel-worker
     steps:
-      - name: Validate Explicit Confirmation & Service Scope
-        env:
-          CONFIRM_DEPLOY: ${{ inputs.confirm_deploy }}
-          DEPLOY_BE: ${{ inputs.deploy_backend }}
-          DEPLOY_FE: ${{ inputs.deploy_frontend }}
-          DEPLOY_WK: ${{ inputs.deploy_doc_intel_worker }}
-          RELOAD_NGINX: ${{ inputs.reload_nginx }}
-        run: |
-          if [ "$CONFIRM_DEPLOY" != "DEPLOY" ]; then
-            echo "Confirmation input did not equal 'DEPLOY'. Aborting."
-            exit 1
-          fi
-          if [ "$DEPLOY_BE" != "true" ] && [ "$DEPLOY_FE" != "true" ] && [ "$DEPLOY_WK" != "true" ] && [ "$RELOAD_NGINX" != "true" ]; then
-            echo "No deployment target selected. Select at least one target and re-run."
-            exit 1
-          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: doc-intel-worker/requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run unit and subprocess tests
+        run: python -m unittest discover -s tests -v
 
+  backend-tests:
+    name: Gate — Spring Boot Compile & DocIntel Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'gradle'
+      - name: Compile and run Document Intelligence regression tests
+        run: |
+          chmod +x gradlew
+          ./gradlew compileJava compileTestJava test \
+            --tests "com.provaluer.service.DocumentIntelligence*" \
+            --tests "com.provaluer.controller.DocumentIntelligence*"
+
+  frontend-tests:
+    name: Gate — Flutter Web Analyze & DocIntel Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+      - name: Install packages
+        run: flutter pub get
+      - name: Analyze Document Intelligence modules
+        run: |
+          flutter analyze \
+            lib/features/document_workspace/models/ \
+            lib/features/document_workspace/providers/doc_intel_field_overlay_controller.dart \
+            lib/features/document_workspace/services/doc_intel_api_service.dart \
+            lib/features/document_workspace/widgets/doc_intel_workspace_bar_widget.dart
+      - name: Run Document Intelligence & heartbeat tests
+        run: |
+          flutter test \
+            test/doc_intel_phase6n_async_test.dart \
+            test/doc_intel_phase6m_status_test.dart \
+            test/doc_intel_phase5j_menu_test.dart \
+            test/doc_intel_phase3d4_test.dart \
+            test/doc_intel_phase3d5_test.dart \
+            test/doc_intel_phase3d6_test.dart \
+            test/workspace_heartbeat_test.dart
+
+  deploy:
+    name: Selective VPS Deploy & Auto-Rollback
+    runs-on: ubuntu-latest
+    needs: [worker-tests, backend-tests, frontend-tests]
+    if: ${{ github.ref == 'refs/heads/master' }}
+    steps:
       - name: Setup SSH Client
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -88,61 +152,139 @@ jobs:
           EOF
           chmod 600 ~/.ssh/config
 
-      - name: Controlled VPS Deployment (Fast-Forward Only, No Prune)
+      - name: Selective Deploy, Health Verification & Auto-Rollback
         env:
-          DEPLOY_BE: ${{ inputs.deploy_backend }}
-          DEPLOY_FE: ${{ inputs.deploy_frontend }}
-          DEPLOY_WK: ${{ inputs.deploy_doc_intel_worker }}
-          RELOAD_NGINX: ${{ inputs.reload_nginx }}
+          TARGET_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          MANUAL_BE: ${{ inputs.deploy_backend || false }}
+          MANUAL_FE: ${{ inputs.deploy_frontend || false }}
+          MANUAL_WK: ${{ inputs.deploy_doc_intel_worker || false }}
           TAG_SUFFIX: pre-${{ github.run_id }}
         run: |
-          ssh vps-target "DEPLOY_BE='$DEPLOY_BE' DEPLOY_FE='$DEPLOY_FE' DEPLOY_WK='$DEPLOY_WK' RELOAD_NGINX='$RELOAD_NGINX' TAG_SUFFIX='$TAG_SUFFIX' bash -s" << 'REMOTE_SCRIPT'
+          ssh vps-target "TARGET_SHA='$TARGET_SHA' EVENT_NAME='$EVENT_NAME' MANUAL_BE='$MANUAL_BE' MANUAL_FE='$MANUAL_FE' MANUAL_WK='$MANUAL_WK' TAG_SUFFIX='$TAG_SUFFIX' bash -s" << 'REMOTE_SCRIPT'
             set -euo pipefail
             cd /root/visadocs
 
-            echo "=== PRE-FLIGHT: CHECK TRACKED CLEANLINESS ==="
+            echo "=== 1. PRE-FLIGHT CLEANLINESS & BACKUP CHECK ==="
             if ! git diff --quiet || ! git diff --cached --quiet; then
-              echo "VPS has uncommitted tracked changes. Stopping."
+              echo "STOP: VPS has uncommitted tracked changes."
               git status --short
               exit 1
             fi
+            PREV_SHA="$(git rev-parse HEAD)"
+            echo "PREV_SHA=$PREV_SHA TARGET_SHA=$TARGET_SHA"
 
-            echo "=== FAST-FORWARD ONLY (NO git reset --hard) ==="
             git fetch origin master
-            git merge --ff-only origin/master
-            git log -n 1 --oneline
+            if ! git merge-base --is-ancestor "$PREV_SHA" "$TARGET_SHA"; then
+              echo "STOP: Target commit is not a fast-forward descendant of VPS HEAD."
+              exit 1
+            fi
 
-            echo "=== TAG ROLLBACK IMAGES (NO BLIND PRUNE) ==="
+            CHANGED="$(git diff --name-only "$PREV_SHA" "$TARGET_SHA")"
+            echo "=== CHANGED FILES ==="
+            echo "${CHANGED:-<none>}"
+
+            # Safety gate: never apply new Flyway migrations automatically
+            if echo "$CHANGED" | grep -q '^backend/src/main/resources/db/migration/'; then
+              echo "STOP: Database migration file(s) changed. Manual review & deployment required."
+              exit 1
+            fi
+
+            # Safety gate: notice Nginx config changes (never auto-edit host Nginx)
+            if echo "$CHANGED" | grep -qi 'nginx'; then
+              echo "NOTICE: Nginx-related files changed; host Nginx is NOT modified automatically."
+            fi
+
+            DEPLOY_BE=false
+            DEPLOY_FE=false
+            DEPLOY_WK=false
+            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+              DEPLOY_BE="$MANUAL_BE"
+              DEPLOY_FE="$MANUAL_FE"
+              DEPLOY_WK="$MANUAL_WK"
+            else
+              if echo "$CHANGED" | grep -qE '^backend/src/main/|^backend/build\.gradle|^backend/Dockerfile'; then
+                DEPLOY_BE=true
+              fi
+              if echo "$CHANGED" | grep -qE '^frontend/lib/|^frontend/web/|^frontend/pubspec\.|^frontend/Dockerfile'; then
+                DEPLOY_FE=true
+              fi
+              if echo "$CHANGED" | grep -qE '^doc-intel-worker/app/|^doc-intel-worker/requirements\.txt|^doc-intel-worker/Dockerfile'; then
+                DEPLOY_WK=true
+              fi
+            fi
+
+            echo "SERVICE_PLAN: BE=$DEPLOY_BE FE=$DEPLOY_FE WK=$DEPLOY_WK"
+
+            echo "=== 2. ACTIVE OCR JOB PROTECTION (BOUNDED 60s WAIT) ==="
+            if [ "$DEPLOY_WK" = "true" ] || [ "$DEPLOY_BE" = "true" ]; then
+              ACTIVE="0"
+              for i in $(seq 1 12); do
+                ACTIVE="$(docker exec PVCPostgres psql -U provaluer -d provaluer -tAc "SELECT count(*) FROM doc_intel_jobs WHERE status IN ('QUEUED','PROCESSING');" | tr -d '[:space:]')"
+                if [ "$ACTIVE" = "0" ]; then
+                  break
+                fi
+                echo "Waiting for $ACTIVE active OCR job(s)... ($i/12)"
+                sleep 5
+              done
+              if [ "$ACTIVE" != "0" ]; then
+                echo "STOP: Active OCR job(s) still running after 60s. Aborting without killing work."
+                exit 1
+              fi
+            fi
+
+            echo "=== 3. FAST-FORWARD TO EXACT TESTED COMMIT ==="
+            git merge --ff-only "$TARGET_SHA"
+            if [ "$(git rev-parse HEAD)" != "$TARGET_SHA" ]; then
+              echo "STOP: Deployed SHA mismatch!"
+              exit 1
+            fi
+
+            if [ "$DEPLOY_BE" != "true" ] && [ "$DEPLOY_FE" != "true" ] && [ "$DEPLOY_WK" != "true" ]; then
+              echo "Test/docs/workflow-only change: no service recreation required."
+              exit 0
+            fi
+
+            echo "=== 4. PRESERVE ROLLBACK IMAGES (NO BLIND PRUNE) ==="
+            [ "$DEPLOY_WK" = "true" ] && docker tag "$(docker inspect --format '{{.Image}}' PVCDocIntelWorker)" "visadocs-doc-intel-worker:${TAG_SUFFIX}"
+            [ "$DEPLOY_BE" = "true" ] && docker tag "$(docker inspect --format '{{.Image}}' PVCBackend)" "visadocs-backend:${TAG_SUFFIX}"
+            [ "$DEPLOY_FE" = "true" ] && docker tag "$(docker inspect --format '{{.Image}}' PVCFrontend)" "visadocs-frontend:${TAG_SUFFIX}"
+
+            rollback() {
+              echo "=== INITIATING AUTOMATIC ROLLBACK TO ${TAG_SUFFIX} ==="
+              git reset --keep "$PREV_SHA" || echo "WARN: git reset --keep failed; check VPS branch state"
+              if [ "$DEPLOY_WK" = "true" ]; then
+                docker tag "visadocs-doc-intel-worker:${TAG_SUFFIX}" visadocs-doc-intel-worker:latest || true
+                docker compose --profile doc-intel up -d --no-deps doc-intel-worker || true
+              fi
+              if [ "$DEPLOY_BE" = "true" ]; then
+                docker tag "visadocs-backend:${TAG_SUFFIX}" visadocs-backend:latest || true
+                docker compose up -d --no-deps backend || true
+              fi
+              if [ "$DEPLOY_FE" = "true" ]; then
+                docker tag "visadocs-frontend:${TAG_SUFFIX}" visadocs-frontend:latest || true
+                docker compose up -d --no-deps frontend || true
+              fi
+              echo "ROLLBACK_ATTEMPTED"
+              exit 1
+            }
+
+            echo "=== 5. REBUILD & RECREATE AFFECTED SERVICES ONLY ==="
+            [ "$DEPLOY_WK" = "true" ] && (docker compose --profile doc-intel up -d --build --no-deps doc-intel-worker || rollback)
+            [ "$DEPLOY_BE" = "true" ] && (docker compose up -d --build --no-deps backend || rollback)
+            [ "$DEPLOY_FE" = "true" ] && (docker compose up -d --build --no-deps frontend || rollback)
+
+            echo "=== 6. POST-DEPLOYMENT HEALTH VERIFICATION ==="
+            sleep 20
             if [ "$DEPLOY_WK" = "true" ]; then
-              docker tag "$(docker inspect --format '{{.Image}}' PVCDocIntelWorker)" "visadocs-doc-intel-worker:${TAG_SUFFIX}"
+              docker exec PVCDocIntelWorker python3 -c "import urllib.request; r=urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=5); assert r.status==200; print(r.read().decode())" || rollback
             fi
-            if [ "$DEPLOY_BE" = "true" ]; then
-              docker tag "$(docker inspect --format '{{.Image}}' PVCBackend)" "visadocs-backend:${TAG_SUFFIX}"
-            fi
-            if [ "$DEPLOY_FE" = "true" ]; then
-              docker tag "$(docker inspect --format '{{.Image}}' PVCFrontend)" "visadocs-frontend:${TAG_SUFFIX}"
-            fi
+            FE_CODE="$(curl -sS -o /dev/null -w '%{http_code}' https://provaluer.in/)"
+            BE_CODE="$(curl -sS -o /dev/null -w '%{http_code}' https://provaluer.in/api/v1/orders)"
+            echo "FRONTEND_HTTP=$FE_CODE BACKEND_API_UNAUTH=$BE_CODE"
+            if [ "$FE_CODE" != "200" ]; then rollback; fi
+            if [ "$BE_CODE" != "401" ] && [ "$BE_CODE" != "403" ]; then rollback; fi
 
-            echo "=== REBUILD SELECTED SERVICES ONLY ==="
-            if [ "$DEPLOY_WK" = "true" ]; then
-              docker compose --profile doc-intel up -d --build --no-deps doc-intel-worker
-            fi
-            if [ "$DEPLOY_BE" = "true" ]; then
-              docker compose up -d --build --no-deps backend
-            fi
-            if [ "$DEPLOY_FE" = "true" ]; then
-              docker compose up -d --build --no-deps frontend
-            fi
-            if [ "$RELOAD_NGINX" = "true" ]; then
-              nginx -t && systemctl reload nginx
-            fi
-
-            echo "=== POST-DEPLOY HEALTH CHECK ==="
-            sleep 15
             docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
-            if [ "$DEPLOY_WK" = "true" ]; then
-              docker exec PVCDocIntelWorker python3 -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=5).read().decode())"
-            fi
-            curl -sf -o /dev/null -w "FRONTEND_HTTP=%{http_code}\n" https://provaluer.in/
-            curl -s -o /dev/null -w "BACKEND_API_UNAUTH=%{http_code}\n" https://provaluer.in/api/v1/orders
+            echo "DEPLOY_SUCCESS SHA=$TARGET_SHA"
           REMOTE_SCRIPT

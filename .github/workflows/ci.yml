@@ -1,15 +1,8 @@
-name: CI Tests (Read-Only — No Deployment)
+name: CI Tests (Pull Request Only)
 
-# Strictly read-only verification workflow.
-# NEVER accesses production SSH secrets, VPS hosts, or production databases.
+# Runs read-only tests on pull requests to master.
+# Pushes to master run the same test gates inside deploy.yml to avoid duplicate CI runs.
 on:
-  push:
-    branches:
-      - master
-    paths-ignore:
-      - 'android/**'
-      - 'frontend/android/**'
-      - '**.md'
   pull_request:
     branches:
       - master
@@ -53,7 +46,7 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
           cache: 'gradle'
-      - name: Compile and run focused Document Intelligence tests
+      - name: Compile and run Document Intelligence regression tests
         run: |
           chmod +x gradlew
           ./gradlew compileJava compileTestJava test \
@@ -91,4 +84,3 @@ jobs:
             test/doc_intel_phase3d5_test.dart \
             test/doc_intel_phase3d6_test.dart \
             test/workspace_heartbeat_test.dart
-
