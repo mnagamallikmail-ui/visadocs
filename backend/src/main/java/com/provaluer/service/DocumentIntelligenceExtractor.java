@@ -49,16 +49,43 @@ public class DocumentIntelligenceExtractor {
             List<PagePayload> pages
     ) {}
 
-    private static final String NEXT_LABEL_BOUNDARY =
-            "(?=\\s+(?:Property\\s+Address|Owner\\s+Address|Owner(?:\\s+Name)?|Land\\s+Area|Plot\\s+Area|Carpet\\s+Area|Plinth\\s+Area|Built[-\\s]?up\\s+Area|Saleable\\s+Area|Super\\s+Built[-\\s]?up\\s+Area|UDS|Undivided\\s+(?:Land\\s+)?Share|Survey\\s+No\\.?|Sy\\.?\\s*No\\.?|Plot\\s+No\\.?|Doc\\.?\\s*No\\.?|Deed\\s+No\\.?|Allotment\\s+Date|Registration\\s+Date|Extent|North|South|East|West)\\s*[:\\-#]?|\\r?\\n|$)";
+    public enum DocumentType {
+        SALE_DEED,
+        LINK_DEED,
+        ENCUMBRANCE_CERTIFICATE,
+        PROPERTY_TAX_RECORD,
+        BUILDING_PERMISSION,
+        LAYOUT_APPROVAL,
+        LAND_CONVERSION_ORDER,
+        REVENUE_RECORD,
+        LEASE_DEED,
+        UNKNOWN
+    }
 
-    private static final Pattern OWNER_PATTERN = Pattern.compile(
-            "(?:Owner(?:\\s+Name)?|Vendee|Buyer|मालिक|स्वामी|యజమాని|உரிமையாளர்|ಮಾಲೀಕ|ഉടമ)\\s*[:\\-]?\\s*([A-Za-z0-9.,&/ \\t\\p{L}\\p{M}]{2,80}?)" + NEXT_LABEL_BOUNDARY,
+    private static final String NEXT_LABEL_BOUNDARY =
+            "(?=\\s+(?:Property\\s+Address|Owner\\s+Address|Owner(?:\\s+Name)?|Vendor|Seller|Executant|Claimant|Purchaser|Vendee|Buyer|Land\\s+Area|Plot\\s+Area|Carpet\\s+Area|Plinth\\s+Area|Built[-\\s]?up\\s+Area|Saleable\\s+Area|Super\\s+Built[-\\s]?up\\s+Area|UDS|Undivided\\s+(?:Land\\s+)?Share|Survey\\s+No\\.?|Sy\\.?\\s*No\\.?|Plot\\s+No\\.?|Doc\\.?\\s*No\\.?|Deed\\s+No\\.?|Allotment\\s+Date|Registration\\s+Date|Extent|North|South|East|West|उत्तर|दक्षिण|पूर्व|पश्चिम|ఉత్తరం|దక్షిణం|తూర్పు|పడమర|வடக்கு|தெற்கு|கிழக்கு|மேற்கு|ಉತ್ತರ|ದಕ್ಷಿಣ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|വടക്ക്|തെക്ക്|കിഴക്ക്|പടിഞ്ഞാറ്)\\s*[:\\-#]?|\\r?\\n|$)";
+
+    // Strict owner-only pattern (never matches Vendor/Seller/Executant)
+    private static final Pattern OWNER_STRICT_PATTERN = Pattern.compile(
+            "(?:Owner(?:\\s+Name)?|मालिक|स्वामी|యజమాని|உரிமையாளர்|ಮಾಲೀಕ|ഉടമ)\\s*[:\\-]?\\s*([A-Za-z0-9.,&/ \\t\\p{L}\\p{M}]{2,80}?)" + NEXT_LABEL_BOUNDARY,
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
+    // Vendee/Buyer pattern permitted ONLY on primary SALE_DEED (never on LINK_DEED / EC / LEASE_DEED)
+    private static final Pattern OWNER_OR_VENDEE_PATTERN = Pattern.compile(
+            "(?:Owner(?:\\s+Name)?|Vendee|Buyer|Purchaser|मालिक|स्वामी|యజమాని|உரிமையாளர்|ಮಾಲೀಕ|ഉടമ)\\s*[:\\-]?\\s*([A-Za-z0-9.,&/ \\t\\p{L}\\p{M}]{2,80}?)" + NEXT_LABEL_BOUNDARY,
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private static final Pattern ADDRESS_PATTERN = Pattern.compile(
-            "(?:Property\\s+Address|Owner\\s+Address|Address)\\s*[:\\-]?\\s*([^\\n]{5,140}?)" + NEXT_LABEL_BOUNDARY,
-            Pattern.CASE_INSENSITIVE);
+            "(?:Property\\s+Address|Owner\\s+Address|Address|చిరునామా|पता|முகவரி|ವಿಳಾಸ|വിലാസം)\\s*[:\\-]?\\s*([^\\n]{5,180}?)" + NEXT_LABEL_BOUNDARY,
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
+    private static final Pattern PROPERTY_ADDRESS_LABEL = Pattern.compile(
+            "(?:property\\s+address|ఆస్తి\\s+చిరునామా|संपत्ति\\s+पता|சொத்து\\s+முகவரி|ಆಸ್ತಿ\\s+ವಿಳಾಸ|വസ്തു\\s+വിലാസം)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
+    private static final Pattern OWNER_ADDRESS_LABEL = Pattern.compile(
+            "(?:owner\\s+address|యజమాని\\s+చిరునామా|मालिक\\s+पता|உரிமையாளர்\\s+முகவரி|ಮಾಲೀಕ\\s+ವಿಳಾಸ|ഉടമ\\s+വിലാസം)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private static final Pattern CARPET_AREA_PATTERN = Pattern.compile(
             "(?:Carpet\\s+Area)\\s*[:\\-]?\\s*(\\d+(?:\\.\\d+)?)\\s*(sq\\.?\\s*ft\\.?|sq\\.?\\s*yd\\.?|sq\\.?\\s*m\\.?|sft)?",
@@ -85,20 +112,170 @@ public class DocumentIntelligenceExtractor {
             Pattern.CASE_INSENSITIVE);
 
     private static final Pattern SURVEY_PATTERN = Pattern.compile(
-            "(?:Sy\\.?\\s*No\\.?|Survey\\s*No\\.?|Plot\\s*No\\.?)\\s*[:#\\-]?\\s*([A-Za-z0-9/\\-]+)",
-            Pattern.CASE_INSENSITIVE);
+            "(?:Sy\\.?\\s*No\\.?|Survey\\s*No\\.?|Plot\\s*No\\.?|సర్వే\\s*నంబర్|సర్వే\\s*నెం\\.?|सर्वे\\s*संख्या|खसरा\\s*संख्या|சர்வே\\s*எண்|ಸರ್ವೇ\\s*ನಂಬರ್|സർവേ\\s*നമ്പർ)\\s*[:#\\-]?\\s*([A-Za-z0-9/\\-]+)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private static final Pattern BOUNDARY_PATTERN = Pattern.compile(
-            "\\b(North|South|East|West)\\s*[:\\-]\\s*([^\\n,;]{2,80})",
-            Pattern.CASE_INSENSITIVE);
+            "(?<=^|[\\s,;])(North|South|East|West|उत्तर|दक्षिण|पूर्व|पश्चिम|ఉత్తరం|దక్షిణం|తూర్పు|పడమర|வடக்கு|தெற்கு|கிழக்கு|மேற்கு|ಉತ್ತರ|ದಕ್ಷಿಣ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|വടക്ക്|തെക്ക്|കിഴക്ക്|പടിഞ്ഞാറ്)\\s*[:\\-]\\s*([^\\n,;]{2,120})",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
+    private static final Pattern LINE_LABEL_START = Pattern.compile(
+            "^\\s*(?:Property\\s+Address|Owner\\s+Address|Owner(?:\\s+Name)?|Vendor|Seller|Executant|Claimant|Purchaser|Vendee|Buyer|Land\\s+Area|Plot\\s+Area|Carpet\\s+Area|Plinth\\s+Area|Built[-\\s]?up\\s+Area|Saleable\\s+Area|Super\\s+Built[-\\s]?up\\s+Area|UDS|Undivided\\s+(?:Land\\s+)?Share|Survey\\s+No\\.?|Sy\\.?\\s*No\\.?|Plot\\s+No\\.?|Doc\\.?\\s*No\\.?|Deed\\s+No\\.?|Allotment\\s+Date|Registration\\s+Date|Extent|North|South|East|West|Schedule\\s*[-A-Z0-9]|Page\\s+\\d+|उत्तर|दक्षिण|पूर्व|पश्चिम|ఉత్తరం|దక్షిణం|తూర్పు|పడమర|வடக்கு|தெற்கு|கிழக்கு|மேற்கு|ಉತ್ತರ|ದಕ್ಷಿಣ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|വടക്ക്|തെക്ക്|കിഴക്ക്|പടിഞ്ഞാറ്)\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
+    private static final Pattern MULTILINE_ELIGIBLE_START = Pattern.compile(
+            "^\\s*(?:Property\\s+Address|Owner\\s+Address|Owner(?:\\s+Name)?|North|South|East|West|उत्तर|दक्षिण|पूर्व|पश्चिम|ఉత్తరం|దక్షిణం|తూర్పు|పడమర|வடக்கு|தெற்கு|கிழக்கு|மேற்கு|ಉತ್ತರ|ದಕ್ಷಿಣ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|വടക്ക്|തെക്ക്|കിഴക്ക്|പടിഞ്ഞാറ്)\\s*[:\\-]",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private static final Pattern DATE_PATTERN = Pattern.compile(
             "(?:Allotment\\s+Date|Registration\\s+Date|Date)\\s*[:\\-]?\\s*(\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|\\d{4}[/-]\\d{1,2}[/-]\\d{1,2})",
             Pattern.CASE_INSENSITIVE);
 
     private static final Pattern DEED_CONTEXT_HINT = Pattern.compile(
-            "(?:as\\s+per\\s+(?:sale\\s+)?deed|TIR|adjoining\\s+propert|schedule\\s+of\\s+property)",
+            "(?:as\\s+per\\s+(?:sale\\s+)?deed|TIR|adjoining\\s+propert|schedule\\s+of\\s+property|ఆస్తి\\s+షెడ్యూల్|संपत्ति\\s+अनुसूची)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
+    private static final Pattern SCHEDULE_HEADER_PATTERN = Pattern.compile(
+            "(?im)^\\s*schedule\\s*(?:of\\s+property\\s*)?(?:[-:]?\\s*[A-Z0-9]+|\\bitem\\s*\\d+)",
             Pattern.CASE_INSENSITIVE);
+
+    private static final int PRIMARY_HEADER_WINDOW_CHARS = 450;
+
+    /**
+     * Deterministic document-type classifier that prioritizes the bounded page-1 header
+     * (title, heading, opening declaration) before a controlled full-text fallback.
+     * - A current SALE_DEED mentioning older link deeds or an EC in recital pages stays SALE_DEED.
+     * - Explicit LINK_DEED headings ("Link Document / Previous Sale Deed") stay LINK_DEED.
+     * - Conflicting or ambiguous indicators return UNKNOWN (never guesses).
+     */
+    public DocumentType classifyDocument(DocumentOcrPayload payload) {
+        if (payload == null || payload.pages() == null || payload.pages().isEmpty()) {
+            return DocumentType.UNKNOWN;
+        }
+        String page1 = "";
+        StringBuilder fullSb = new StringBuilder();
+        for (PagePayload p : payload.pages()) {
+            String t = p.originalText() != null ? p.originalText() : "";
+            if (p.pageNumber() == 1 && page1.isEmpty()) {
+                page1 = t;
+            }
+            if (!t.isBlank()) {
+                fullSb.append(t).append('\n');
+            }
+        }
+        if (page1.isEmpty() && payload.pages().get(0).originalText() != null) {
+            page1 = payload.pages().get(0).originalText();
+        }
+        String fullLower = fullSb.toString().toLowerCase(Locale.ROOT);
+        if (fullLower.isBlank()) {
+            return DocumentType.UNKNOWN;
+        }
+
+        // 1. Bounded first-page header evidence (highest precision)
+        String trimmedP1 = page1.trim();
+        String headerLower = trimmedP1
+                .substring(0, Math.min(PRIMARY_HEADER_WINDOW_CHARS, trimmedP1.length()))
+                .toLowerCase(Locale.ROOT);
+        Set<DocumentType> headerMatches = detectDocumentTypes(headerLower);
+        if (!headerMatches.isEmpty()) {
+            return resolveDocumentType(headerMatches, true);
+        }
+
+        // 2. Controlled fallback to full text ONLY when page-1 header has no clear title
+        Set<DocumentType> fullMatches = detectDocumentTypes(fullLower);
+        if (fullMatches.isEmpty()) {
+            return DocumentType.UNKNOWN;
+        }
+        return resolveDocumentType(fullMatches, false);
+    }
+
+    private Set<DocumentType> detectDocumentTypes(String lower) {
+        Set<DocumentType> matches = EnumSet.noneOf(DocumentType.class);
+        if (lower.contains("encumbrance certificate") || lower.contains("form 15") || lower.contains("form 16") || lower.contains("statement of encumbrance")) {
+            matches.add(DocumentType.ENCUMBRANCE_CERTIFICATE);
+        }
+        if (lower.contains("link document") || lower.contains("link deed") || lower.contains("previous sale deed")
+                || lower.contains("prior title deed") || lower.contains("mother deed") || lower.contains("earlier deed")) {
+            matches.add(DocumentType.LINK_DEED);
+        }
+        if (lower.contains("property tax") || lower.contains("tax receipt") || lower.contains("municipal tax")) {
+            matches.add(DocumentType.PROPERTY_TAX_RECORD);
+        }
+        if (lower.contains("building permission") || lower.contains("building permit") || lower.contains("sanctioned plan") || lower.contains("occupancy certificate")) {
+            matches.add(DocumentType.BUILDING_PERMISSION);
+        }
+        if (lower.contains("layout approval") || lower.contains("hmda") || lower.contains("dtcp") || lower.contains("lrs proceedings")) {
+            matches.add(DocumentType.LAYOUT_APPROVAL);
+        }
+        if (lower.contains("land conversion") || lower.contains("nala order") || lower.contains("conversion order")) {
+            matches.add(DocumentType.LAND_CONVERSION_ORDER);
+        }
+        if (lower.contains("pahani") || lower.contains("adangal") || lower.contains("1-b") || lower.contains("pattadar") || lower.contains("ror")) {
+            matches.add(DocumentType.REVENUE_RECORD);
+        }
+        if (lower.contains("lease deed") || lower.contains("rental agreement") || lower.contains("tenancy agreement")) {
+            matches.add(DocumentType.LEASE_DEED);
+        }
+        if (lower.contains("sale deed") || lower.contains("విక్రయ దస్తావేజు") || lower.contains("विक्रय पत्र")
+                || lower.contains("விற்பனை பத்திரம்") || lower.contains("ಮಾರಾಟ ಪತ್ರ") || lower.contains("വിൽപ്പന ആധാരം")) {
+            matches.add(DocumentType.SALE_DEED);
+        }
+        return matches;
+    }
+
+    private DocumentType resolveDocumentType(Set<DocumentType> matches, boolean fromHeader) {
+        if (matches.size() == 1) {
+            return matches.iterator().next();
+        }
+        // "Link Document / Previous Sale Deed" explicitly names both LINK_DEED and SALE_DEED
+        if (matches.size() == 2 && matches.contains(DocumentType.LINK_DEED) && matches.contains(DocumentType.SALE_DEED)) {
+            return DocumentType.LINK_DEED;
+        }
+        // Conflicting primary types inside header or ambiguous full-text fallback -> UNKNOWN
+        return DocumentType.UNKNOWN;
+    }
+
+    private String mapBoundaryDirectionToKey(String rawDir) {
+        if (rawDir == null) return null;
+        return switch (rawDir.trim().toLowerCase(Locale.ROOT)) {
+            case "north", "उत्तर", "ఉత్తరం", "வடக்கு", "ಉತ್ತರ", "വടക്ക്" -> "NORTH_1";
+            case "south", "दक्षिण", "దక్షిణం", "தெற்கு", "ದಕ್ಷಿಣ", "തെക്ക്" -> "SOUTH_1";
+            case "east", "पूर्व", "తూర్పు", "கிழக்கு", "ಪೂರ್ವ", "കിഴക്ക്" -> "EAST_1";
+            case "west", "पश्चिम", "పడమర", "மேற்கு", "ಪಶ್ಚಿಮ", "പടിഞ്ഞാറ്" -> "WEST_1";
+            default -> null;
+        };
+    }
+
+    private List<String> normalizeWrappedLines(String pageText) {
+        String[] rawLines = pageText.split("\\r?\\n");
+        List<String> out = new ArrayList<>(rawLines.length);
+        int i = 0;
+        while (i < rawLines.length) {
+            String cur = rawLines[i].trim();
+            if (cur.isEmpty()) {
+                i++;
+                continue;
+            }
+            if (MULTILINE_ELIGIBLE_START.matcher(cur).find()) {
+                StringBuilder joined = new StringBuilder(cur);
+                int added = 0;
+                while (added < 2 && (i + 1) < rawLines.length) {
+                    String next = rawLines[i + 1].trim();
+                    if (next.isEmpty() || LINE_LABEL_START.matcher(next).find()) {
+                        break;
+                    }
+                    joined.append(' ').append(next);
+                    i++;
+                    added++;
+                }
+                out.add(joined.toString());
+            } else {
+                out.add(cur);
+            }
+            i++;
+        }
+        return out;
+    }
 
     private static final Pattern SITE_ACTUAL_CONTEXT_HINT = Pattern.compile(
             "(?:boundaries\\s*[-:]?\\s*actual|as\\s+per\\s+site|site\\s+actual|actual\\s+boundaries)",
@@ -142,16 +319,26 @@ public class DocumentIntelligenceExtractor {
             }
         }
 
-        // Detect multiple distinct survey/plot numbers across the document
+        // Classify document deterministically (never infer current owner from LINK_DEED / EC / LEASE_DEED)
+        DocumentType docType = classifyDocument(payload);
+        boolean allowVendeeAsOwner = (docType == DocumentType.SALE_DEED);
+        Pattern activeOwnerPattern = allowVendeeAsOwner ? OWNER_OR_VENDEE_PATTERN : OWNER_STRICT_PATTERN;
+
+        // Detect multiple distinct survey/plot numbers or multiple property schedules across the document
         Set<String> distinctSurveyIds = new LinkedHashSet<>();
+        int scheduleHeaderCount = 0;
         for (PagePayload p : payload.pages()) {
             String txt = p.originalText() != null ? p.originalText() : "";
             Matcher sm = SURVEY_PATTERN.matcher(txt);
             while (sm.find()) {
                 distinctSurveyIds.add(sm.group(1).trim().toUpperCase(Locale.ROOT));
             }
+            Matcher shm = SCHEDULE_HEADER_PATTERN.matcher(txt);
+            while (shm.find()) {
+                scheduleHeaderCount++;
+            }
         }
-        boolean multiPropertySuspected = distinctSurveyIds.size() > 1;
+        boolean multiPropertySuspected = distinctSurveyIds.size() > 1 || scheduleHeaderCount > 1;
 
         List<DocIntelCandidate> created = new ArrayList<>();
         Map<String, List<DocIntelCandidate>> byField = new LinkedHashMap<>();
@@ -170,65 +357,67 @@ public class DocumentIntelligenceExtractor {
             String lang = (page.detectedScripts() != null && !page.detectedScripts().isEmpty())
                     ? String.join(",", page.detectedScripts()) : "unknown";
 
-            String[] paragraphs = text.split("\\r?\\n");
-            for (int pIdx = 0; pIdx < paragraphs.length; pIdx++) {
-                String line = paragraphs[pIdx].trim();
+            List<String> paragraphs = normalizeWrappedLines(text);
+            for (int pIdx = 0; pIdx < paragraphs.size(); pIdx++) {
+                String line = paragraphs.get(pIdx);
                 if (line.isEmpty()) continue;
 
-                // Owner name
-                extractRegexField(created, byField, seenFingerprints, orderId, templateId, payload, page,
-                        "NAME_OF_THE_OWNER", OWNER_PATTERN, line, pIdx, sourceType, lang, ocrConf,
-                        82.0, 80.0, 90.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting);
+                // Owner name (strict: Vendor/Seller never matched; Vendee/Buyer ONLY on SALE_DEED)
+                if (docType != DocumentType.ENCUMBRANCE_CERTIFICATE && docType != DocumentType.LINK_DEED) {
+                    extractRegexField(created, byField, seenFingerprints, orderId, templateId, payload, page,
+                            "NAME_OF_THE_OWNER", activeOwnerPattern, line, pIdx, sourceType, lang, ocrConf,
+                            82.0, 80.0, 90.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting, docType);
+                }
 
-                // Address (only if explicitly labeled)
-                if (line.toLowerCase(Locale.ROOT).contains("owner address")) {
+                // Address (English + 5 Indic script labels)
+                if (OWNER_ADDRESS_LABEL.matcher(line).find()) {
                     extractRegexField(created, byField, seenFingerprints, orderId, templateId, payload, page,
                             "OWNER_ADDRESS", ADDRESS_PATTERN, line, pIdx, sourceType, lang, ocrConf,
-                            80.0, 82.0, 88.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting);
-                } else if (line.toLowerCase(Locale.ROOT).contains("property address")) {
+                            80.0, 82.0, 88.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting, docType);
+                } else if (PROPERTY_ADDRESS_LABEL.matcher(line).find()) {
                     extractRegexField(created, byField, seenFingerprints, orderId, templateId, payload, page,
                             "PROPERTY_ADDRESS", ADDRESS_PATTERN, line, pIdx, sourceType, lang, ocrConf,
-                            80.0, 82.0, 88.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting);
+                            80.0, 82.0, 88.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting, docType);
                 }
 
                 // Distinct area fields (never conflated!)
                 extractAreaField(created, byField, seenFingerprints, orderId, templateId, payload, page,
                         "CARPET_AREA", CARPET_AREA_PATTERN, line, pIdx, sourceType, lang, ocrConf,
-                        isNative, untranslatedPage, multiPropertySuspected, normalizedExisting);
+                        isNative, untranslatedPage, multiPropertySuspected, normalizedExisting, docType);
                 extractAreaField(created, byField, seenFingerprints, orderId, templateId, payload, page,
                         "PLINTH_AREA", PLINTH_AREA_PATTERN, line, pIdx, sourceType, lang, ocrConf,
-                        isNative, untranslatedPage, multiPropertySuspected, normalizedExisting);
+                        isNative, untranslatedPage, multiPropertySuspected, normalizedExisting, docType);
                 extractAreaField(created, byField, seenFingerprints, orderId, templateId, payload, page,
                         "SALEABLE_AREA", SALEABLE_AREA_PATTERN, line, pIdx, sourceType, lang, ocrConf,
-                        isNative, untranslatedPage, multiPropertySuspected, normalizedExisting);
+                        isNative, untranslatedPage, multiPropertySuspected, normalizedExisting, docType);
                 extractAreaField(created, byField, seenFingerprints, orderId, templateId, payload, page,
                         "UNDIVIDED_LAND_AREA", UDS_PATTERN, line, pIdx, sourceType, lang, ocrConf,
-                        isNative, untranslatedPage, multiPropertySuspected, normalizedExisting);
+                        isNative, untranslatedPage, multiPropertySuspected, normalizedExisting, docType);
                 extractAreaField(created, byField, seenFingerprints, orderId, templateId, payload, page,
                         "LAND_AREA", LAND_AREA_PATTERN, line, pIdx, sourceType, lang, ocrConf,
-                        isNative, untranslatedPage, multiPropertySuspected, normalizedExisting);
+                        isNative, untranslatedPage, multiPropertySuspected, normalizedExisting, docType);
 
                 // Deed / document identifier
                 extractRegexField(created, byField, seenFingerprints, orderId, templateId, payload, page,
                         "LIST_OF_DOCUMENTS_1", DEED_DOC_PATTERN, line, pIdx, sourceType, lang, ocrConf,
-                        88.0, 85.0, 90.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting);
+                        88.0, 85.0, 90.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting, docType);
 
                 // Date
                 extractRegexField(created, byField, seenFingerprints, orderId, templateId, payload, page,
                         "ALLOTMENT_DATE", DATE_PATTERN, line, pIdx, sourceType, lang, ocrConf,
-                        85.0, 75.0, 85.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting);
+                        85.0, 75.0, 85.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting, docType);
 
-                // Deed/TIR *_1 boundaries ONLY when explicit deed/adjoining context exists and NOT site-actual
+                // Deed/TIR *_1 boundaries (English + 5 Indic script direction labels; never mapped to *_2 site-actual)
                 Matcher bm = BOUNDARY_PATTERN.matcher(line);
                 while (bm.find()) {
-                    String dirKey = bm.group(1).toUpperCase(Locale.ROOT) + "_1";
-                    if (!allowlist.isDeedBoundaryContextAllowed(templateId, dirKey, hasDeedCtx, isSiteCtx)) {
+                    String dirKey = mapBoundaryDirectionToKey(bm.group(1));
+                    if (dirKey == null || !allowlist.isDeedBoundaryContextAllowed(templateId, dirKey, hasDeedCtx, isSiteCtx)) {
                         continue;
                     }
                     String val = bm.group(2).trim();
                     addCandidate(created, byField, seenFingerprints, orderId, payload, page,
                             dirKey, bm.group(0).trim(), val, pIdx, sourceType, lang, ocrConf,
-                            84.0, 86.0, 92.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting);
+                            84.0, 86.0, 92.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting, docType);
                 }
             }
         }
@@ -267,7 +456,8 @@ public class DocumentIntelligenceExtractor {
             boolean isNative,
             boolean untranslatedPage,
             boolean multiPropertySuspected,
-            Set<String> normalizedExisting) {
+            Set<String> normalizedExisting,
+            DocumentType docType) {
 
         if (!allowlist.isAllowed(templateId, fieldKey)) {
             return;
@@ -281,7 +471,7 @@ public class DocumentIntelligenceExtractor {
             addCandidate(created, byField, seenFingerprints, orderId, payload, page,
                     fieldKey, m.group(0).trim(), unit != null ? num + " " + unit : num,
                     pIdx, sourceType, lang, ocrConf, 86.0, semConf, 92.0,
-                    isNative, untranslatedPage, multiPropertySuspected, unit, normalizedUnit, normalizedExisting);
+                    isNative, untranslatedPage, multiPropertySuspected, unit, normalizedUnit, normalizedExisting, docType);
         }
     }
 
@@ -308,7 +498,8 @@ public class DocumentIntelligenceExtractor {
             boolean multiPropertySuspected,
             String unit,
             String normalizedVal,
-            Set<String> normalizedExisting) {
+            Set<String> normalizedExisting,
+            DocumentType docType) {
 
         if (!allowlist.isAllowed(templateId, fieldKey)) {
             return;
@@ -319,7 +510,7 @@ public class DocumentIntelligenceExtractor {
             addCandidate(created, byField, seenFingerprints, orderId, payload, page,
                     fieldKey, m.group(0).trim(), val, pIdx, sourceType, lang, ocrConf,
                     extConf, semConf, mapConf, isNative, untranslatedPage, multiPropertySuspected,
-                    unit, normalizedVal, normalizedExisting);
+                    unit, normalizedVal, normalizedExisting, docType);
         }
     }
 
@@ -345,7 +536,8 @@ public class DocumentIntelligenceExtractor {
             boolean multiPropertySuspected,
             String originalUnit,
             String normalizedValue,
-            Set<String> normalizedExisting) {
+            Set<String> normalizedExisting,
+            DocumentType docType) {
 
         String fingerprint = sha256(orderId + "|" + payload.documentId() + "|" + page.pageNumber()
                 + "|" + fieldKey + "|" + rawExcerpt.trim());
@@ -384,6 +576,15 @@ public class DocumentIntelligenceExtractor {
         }
         if (page.handwritingSuspected()) {
             flags.add("HANDWRITING_BEST_EFFORT_REVIEW");
+        }
+        if (docType != null) {
+            flags.add("DOC_TYPE:" + docType.name());
+            if (docType == DocumentType.UNKNOWN) {
+                flags.add("DOC_TYPE_UNKNOWN_REVIEW_REQUIRED");
+            }
+            if (docType == DocumentType.LINK_DEED && "NAME_OF_THE_OWNER".equals(fieldKey)) {
+                flags.add("LINK_DEED_HISTORICAL_OWNER_CHECK");
+            }
         }
 
         DocIntelCandidate c = new DocIntelCandidate();
