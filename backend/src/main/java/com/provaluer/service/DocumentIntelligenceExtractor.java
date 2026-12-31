@@ -63,7 +63,7 @@ public class DocumentIntelligenceExtractor {
     }
 
     private static final String NEXT_LABEL_BOUNDARY =
-            "(?=\\s+(?:Property\\s+Address|Owner\\s+Address|Owner(?:\\s+Name)?|Vendor|Seller|Executant|Claimant|Purchaser|Vendee|Buyer|Land\\s+Area|Plot\\s+Area|Carpet\\s+Area|Plinth\\s+Area|Built[-\\s]?up\\s+Area|Saleable\\s+Area|Super\\s+Built[-\\s]?up\\s+Area|UDS|Undivided\\s+(?:Land\\s+)?Share|Survey\\s+No\\.?|Sy\\.?\\s*No\\.?|Plot\\s+No\\.?|Doc\\.?\\s*No\\.?|Deed\\s+No\\.?|Allotment\\s+Date|Registration\\s+Date|Extent|North|South|East|West|उत्तर|दक्षिण|पूर्व|पश्चिम|ఉత్తరం|దక్షిణం|తూర్పు|పడమర|வடக்கு|தெற்கு|கிழக்கு|மேற்கு|ಉತ್ತರ|ದಕ್ಷಿಣ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|വടക്ക്|തെക്ക്|കിഴക്ക്|പടിഞ്ഞാറ്)\\s*[:\\-#]?|\\r?\\n|$)";
+            "(?=\\s+(?:Property\\s+Address|Owner\\s+Address|Owner(?:\\s+Name)?|Vendor|Seller|Executant|Claimant|Purchaser|Vendee|Buyer|Land\\s+Area|Plot\\s+Area|Carpet\\s+Area|Plinth\\s+Area|Built[-\\s]?up\\s+Area|Saleable\\s+Area|Super\\s+Built[-\\s]?up\\s+Area|UDS|Undivided\\s+(?:Land\\s+)?Share|Survey\\s+No\\.?|Sy\\.?\\s*No\\.?|Plot\\s+No\\.?|Doc\\.?\\s*No\\.?|Deed\\s+No\\.?|Allotment\\s+Date|Registration\\s+Date|Extent|North|South|East|West|संपत्ति\\s+पता|मालिक\\s+पता|क्षेत्रफल|ఆస్తి\\s+చిరునామా|యజమాని\\s+చిరునామా|విస్తీర్ణం|சொத்து\\s+முகவரி|உரிமையாளர்\\s+முகவரி|பரப்பளவு|ಆಸ್ತಿ\\s+ವಿಳಾಸ|ಮಾಲೀಕ\\s+ವಿಳಾಸ|ವಿಸ್ತೀರ್ಣ|വസ്തു\\s+വിലാസം|ഉടമ\\s+വിലാസം|വിസ്തീർണ്ണം|उत्तर|दक्षिण|पूर्व|पश्चिम|ఉత్తరం|దక్షిణం|తూర్పు|పడమర|வடக்கு|தெற்கு|கிழக்கு|மேற்கு|ಉತ್ತರ|ದಕ್ಷಿಣ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|വടക്ക്|തെക്ക്|കിഴക്ക്|പടിഞ്ഞാറ്)\\s*[:\\-#]?|\\r?\\n|$)";
 
     // Strict owner-only pattern (never matches Vendor/Seller/Executant)
     private static final Pattern OWNER_STRICT_PATTERN = Pattern.compile(
@@ -76,7 +76,7 @@ public class DocumentIntelligenceExtractor {
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private static final Pattern ADDRESS_PATTERN = Pattern.compile(
-            "(?:Property\\s+Address|Owner\\s+Address|Address|చిరునామా|पता|முகவரி|ವಿಳಾಸ|വിലാസം)\\s*[:\\-]?\\s*([^\\n]{5,180}?)" + NEXT_LABEL_BOUNDARY,
+            "(Property\\s+Address|Owner\\s+Address|ఆస్తి\\s+చిరునామా|యజమాని\\s+చిరునామా|संपत्ति\\s+पता|मालिक\\s+पता|சொத்து\\s+முகவரி|உரிமையாளர்\\s+முகவரி|ಆಸ್ತಿ\\s+ವಿಳಾಸ|ಮಾಲೀಕ\\s+ವಿಳಾಸ|വസ്തു\\s+വിലാസം|ഉടമ\\s+വിലാസം|Address|చిరునామా|पता|முகவரி|ವಿಳಾಸ|വിലാസം)\\s*[:\\-]?\\s*([^\\n]{5,180}?)" + NEXT_LABEL_BOUNDARY,
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private static final Pattern PROPERTY_ADDRESS_LABEL = Pattern.compile(
@@ -108,7 +108,7 @@ public class DocumentIntelligenceExtractor {
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private static final Pattern DEED_DOC_PATTERN = Pattern.compile(
-            "((?:Doc\\.?\\s*No\\.?|Deed\\s*No\\.?|Sale\\s+Deed)\\s*[:#\\-]?\\s*[A-Za-z0-9/\\-]+)",
+            "((?:Doc(?:ument)?\\.?\\s*No\\.?|Deed\\s*No\\.?|Reg(?:istration)?\\.?\\s*No\\.?)\\s*[:#\\-]?\\s*(?=[A-Za-z0-9/\\-]*\\d)[A-Za-z0-9/\\-]+)",
             Pattern.CASE_INSENSITIVE);
 
     private static final Pattern SURVEY_PATTERN = Pattern.compile(
@@ -116,7 +116,7 @@ public class DocumentIntelligenceExtractor {
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private static final Pattern BOUNDARY_PATTERN = Pattern.compile(
-            "(?<=^|[\\s,;])(North|South|East|West|उत्तर|दक्षिण|पूर्व|पश्चिम|ఉత్తరం|దక్షిణం|తూర్పు|పడమర|வடக்கு|தெற்கு|கிழக்கு|மேற்கு|ಉತ್ತರ|ದಕ್ಷಿಣ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|വടക്ക്|തെക്ക്|കിഴക്ക്|പടിഞ്ഞാറ്)\\s*[:\\-]\\s*([^\\n,;]{2,120})",
+            "(?<=^|[\\s,;])(North|South|East|West|उत्तर|दक्षिण|पूर्व|पश्चिम|ఉత్తరం|దక్షిణం|తూర్పు|పడమర|வடக்கு|தெற்கு|கிழக்கு|மேற்கு|ಉತ್ತರ|ದಕ್ಷಿಣ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|വടക്ക്|തെക്ക്|കിഴക്ക്|പടിഞ്ഞാറ്)\\s*[:\\-]\\s*([^\\n,;]{2,120}?)" + NEXT_LABEL_BOUNDARY,
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private static final Pattern LINE_LABEL_START = Pattern.compile(
@@ -369,14 +369,24 @@ public class DocumentIntelligenceExtractor {
                             82.0, 80.0, 90.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting, docType);
                 }
 
-                // Address (English + 5 Indic script labels)
-                if (OWNER_ADDRESS_LABEL.matcher(line).find()) {
-                    extractRegexField(created, byField, seenFingerprints, orderId, templateId, payload, page,
-                            "OWNER_ADDRESS", ADDRESS_PATTERN, line, pIdx, sourceType, lang, ocrConf,
-                            80.0, 82.0, 88.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting, docType);
-                } else if (PROPERTY_ADDRESS_LABEL.matcher(line).find()) {
-                    extractRegexField(created, byField, seenFingerprints, orderId, templateId, payload, page,
-                            "PROPERTY_ADDRESS", ADDRESS_PATTERN, line, pIdx, sourceType, lang, ocrConf,
+                // Address (per-match label classification; handles Owner + Property Address in one OCR paragraph)
+                Matcher am = ADDRESS_PATTERN.matcher(line);
+                while (am.find()) {
+                    String matchedLabel = am.group(1);
+                    String addrFieldKey;
+                    if (OWNER_ADDRESS_LABEL.matcher(matchedLabel).find()) {
+                        addrFieldKey = "OWNER_ADDRESS";
+                    } else if (PROPERTY_ADDRESS_LABEL.matcher(matchedLabel).find()) {
+                        addrFieldKey = "PROPERTY_ADDRESS";
+                    } else {
+                        continue;
+                    }
+                    if (!allowlist.isAllowed(templateId, addrFieldKey)) {
+                        continue;
+                    }
+                    String addrVal = am.group(2).trim();
+                    addCandidate(created, byField, seenFingerprints, orderId, payload, page,
+                            addrFieldKey, am.group(0).trim(), addrVal, pIdx, sourceType, lang, ocrConf,
                             80.0, 82.0, 88.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting, docType);
                 }
 
