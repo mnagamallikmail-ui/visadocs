@@ -174,5 +174,30 @@ public class DocumentIntelligencePhase8CTest {
         assertTrue(out.stream().allMatch(c -> "CONFLICT_SUGGESTION".equals(c.getStatus())
                 || (c.getReviewFlagsJson() != null && c.getReviewFlagsJson().contains("MULTI_PROPERTY_REVIEW_REQUIRED"))));
     }
+
+    @Test
+    void capsMultiScriptOriginalLangWithoutTruncatingScriptTokensOrExceeding32Chars() {
+        List<String> sixScripts = List.of("devanagari", "kannada", "latin", "malayalam", "tamil", "telugu");
+        // Raw joined length is 49 chars (> VARCHAR(32))
+        assertTrue(String.join(",", sixScripts).length() > 32);
+
+        DocumentOcrPayload payload = new DocumentOcrPayload("1.0", 88L, 88L, List.of(
+                new PagePayload(1, "TESSERACT_OCR", sixScripts,
+                        "SALE DEED\nPurchaser: Ananya Sharma\nLand Area: 2400 sq ft",
+                        null, "UNTRANSLATED_MANUAL_REVIEW_REQUIRED", 88.0, false, List.of(), List.of())
+        ));
+        List<DocIntelCandidate> out = extractor.extractCandidates(88L, 58L, payload, Set.of(), List.of());
+        assertFalse(out.isEmpty());
+        for (DocIntelCandidate c : out) {
+            assertNotNull(c.getOriginalLang());
+            assertTrue(c.getOriginalLang().length() <= 32, "originalLang exceeded VARCHAR(32): " + c.getOriginalLang());
+            assertTrue(c.getOriginalLang().matches("[a-z]+(,[a-z]+)*(,\\+\\d+)?"),
+                    "originalLang must contain whole script tokens + optional +N suffix: " + c.getOriginalLang());
+            assertEquals("devanagari,kannada,latin,+3", c.getOriginalLang());
+        }
+        // Short lists remain completely unchanged
+        assertEquals("latin,telugu", DocumentIntelligenceExtractor.formatOriginalLang(List.of("latin", "telugu")));
+        assertEquals("unknown", DocumentIntelligenceExtractor.formatOriginalLang(List.of()));
+    }
 }
 

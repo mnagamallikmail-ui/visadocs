@@ -282,6 +282,60 @@ public class DocumentIntelligenceExtractor {
         return out;
     }
 
+    private static final int ORIGINAL_LANG_MAX_LEN = 32;
+
+    /**
+     * Phase 8V: formats page detectedScripts for doc_intel_candidates.original_lang (VARCHAR(32)).
+     * Preserves complete comma-joined names when they fit (<= 32 chars); otherwise keeps whole
+     * leading script names followed by ",+N" remaining count without chopping words mid-token.
+     * Full script evidence remains preserved verbatim in doc_intel_pages.detected_scripts (VARCHAR(64)).
+     */
+    static String formatOriginalLang(List<String> detectedScripts) {
+        if (detectedScripts == null || detectedScripts.isEmpty()) {
+            return "unknown";
+        }
+        List<String> clean = new ArrayList<>(detectedScripts.size());
+        for (String s : detectedScripts) {
+            if (s != null && !s.isBlank()) {
+                clean.add(s.trim());
+            }
+        }
+        if (clean.isEmpty()) {
+            return "unknown";
+        }
+        String joined = String.join(",", clean);
+        if (joined.length() <= ORIGINAL_LANG_MAX_LEN) {
+            return joined;
+        }
+        StringBuilder sb = new StringBuilder();
+        int included = 0;
+        for (int i = 0; i < clean.size(); i++) {
+            String part = clean.get(i);
+            int remainingAfter = clean.size() - (i + 1);
+            String suffix = remainingAfter > 0 ? ",+" + remainingAfter : "";
+            int candidateLen = sb.length() + (sb.length() > 0 ? 1 : 0) + part.length() + suffix.length();
+            if (candidateLen > ORIGINAL_LANG_MAX_LEN) {
+                break;
+            }
+            if (sb.length() > 0) {
+                sb.append(',');
+            }
+            sb.append(part);
+            included++;
+        }
+        int remaining = clean.size() - included;
+        if (included == 0) {
+            String first = clean.get(0);
+            return first.length() > ORIGINAL_LANG_MAX_LEN
+                    ? first.substring(0, ORIGINAL_LANG_MAX_LEN)
+                    : first;
+        }
+        if (remaining > 0) {
+            sb.append(",+").append(remaining);
+        }
+        return sb.toString();
+    }
+
     private static final Pattern SITE_ACTUAL_CONTEXT_HINT = Pattern.compile(
             "(?:boundaries\\s*[-:]?\\s*actual|as\\s+per\\s+site|site\\s+actual|actual\\s+boundaries)",
             Pattern.CASE_INSENSITIVE);
@@ -359,8 +413,7 @@ public class DocumentIntelligenceExtractor {
             boolean hasDeedCtx = DEED_CONTEXT_HINT.matcher(text).find();
             boolean isSiteCtx = SITE_ACTUAL_CONTEXT_HINT.matcher(text).find();
             BigDecimal ocrConf = scaleConf(page.avgConfidence() != null ? page.avgConfidence() : (isNative ? 99.0 : 50.0));
-            String lang = (page.detectedScripts() != null && !page.detectedScripts().isEmpty())
-                    ? String.join(",", page.detectedScripts()) : "unknown";
+            String lang = formatOriginalLang(page.detectedScripts());
 
             List<String> paragraphs = normalizeWrappedLines(text);
             for (int pIdx = 0; pIdx < paragraphs.size(); pIdx++) {
