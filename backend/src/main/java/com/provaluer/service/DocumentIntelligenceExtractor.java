@@ -115,6 +115,11 @@ public class DocumentIntelligenceExtractor {
             "(?:Sy\\.?\\s*No\\.?|Survey\\s*No\\.?|Plot\\s*No\\.?|సర్వే\\s*నంబర్|సర్వే\\s*నెం\\.?|सर्वे\\s*संख्या|खसरा\\s*संख्या|சர்வே\\s*எண்|ಸರ್ವೇ\\s*ನಂಬರ್|സർവേ\\s*നമ്പർ)\\s*[:#\\-]?\\s*([A-Za-z0-9/\\-]+)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
+    // Phase 7T: strict candidate pattern for PLOT_NO_SURVEY_NO_1 (requires digit; preserves label + value; excludes boundary values)
+    private static final Pattern SURVEY_PLOT_FIELD_PATTERN = Pattern.compile(
+            "(?<!(?:North|South|East|West|उत्तर|दक्षिण|पूर्व|पश्चिम|ఉత్తరం|దక్షిణం|తూర్పు|పడమర|வடக்கு|தெற்கு|கிழக்கு|மேற்கு|ಉತ್ತರ|ದಕ್ಷಿಣ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|വടക്ക്|തെക്ക്|കിഴക്ക്|പടിഞ്ഞാറ്)\\s{0,3}[:\\-]\\s{0,3})((?:Sy\\.?\\s*No\\.?|Survey\\s*No\\.?|Plot\\s*No\\.?|సర్వే\\s*నంబర్|సర్వే\\s*నెం\\.?|सर्वे\\s*संख्या|खसरा\\s*संख्या|சர்வே\\s*எண்|ಸರ್ವೇ\\s*ನಂಬರ್|സർവേ\\s*നമ്പർ)\\s*[:#\\-]?\\s*(?=[A-Za-z0-9/\\-]*\\d)[A-Za-z0-9/\\-]+)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
     private static final Pattern BOUNDARY_PATTERN = Pattern.compile(
             "(?<=^|[\\s,;])(North|South|East|West|उत्तर|दक्षिण|पूर्व|पश्चिम|ఉత్తరం|దక్షిణం|తూర్పు|పడమర|வடக்கு|தெற்கு|கிழக்கு|மேற்கு|ಉತ್ತರ|ದಕ್ಷಿಣ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|വടക്ക്|തെക്ക്|കിഴക്ക്|പടിഞ്ഞാറ്)\\s*[:\\-]\\s*([^\\n,;]{2,120}?)" + NEXT_LABEL_BOUNDARY,
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
@@ -407,10 +412,18 @@ public class DocumentIntelligenceExtractor {
                         "LAND_AREA", LAND_AREA_PATTERN, line, pIdx, sourceType, lang, ocrConf,
                         isNative, untranslatedPage, multiPropertySuspected, normalizedExisting, docType);
 
-                // Deed / document identifier
+                // Deed / document identifier (mapped to LIST_OF_DOCUMENTS_1 and/or template-58 DOCUMENTS_PERUSED)
                 extractRegexField(created, byField, seenFingerprints, orderId, templateId, payload, page,
                         "LIST_OF_DOCUMENTS_1", DEED_DOC_PATTERN, line, pIdx, sourceType, lang, ocrConf,
                         88.0, 85.0, 90.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting, docType);
+                extractRegexField(created, byField, seenFingerprints, orderId, templateId, payload, page,
+                        "DOCUMENTS_PERUSED", DEED_DOC_PATTERN, line, pIdx, sourceType, lang, ocrConf,
+                        88.0, 85.0, 90.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting, docType);
+
+                // Phase 7T: Survey / Plot identifier for approved templates (e.g., template 58 PLOT_NO_SURVEY_NO_1)
+                extractRegexField(created, byField, seenFingerprints, orderId, templateId, payload, page,
+                        "PLOT_NO_SURVEY_NO_1", SURVEY_PLOT_FIELD_PATTERN, line, pIdx, sourceType, lang, ocrConf,
+                        86.0, 84.0, 88.0, isNative, untranslatedPage, multiPropertySuspected, null, null, normalizedExisting, docType);
 
                 // Date
                 extractRegexField(created, byField, seenFingerprints, orderId, templateId, payload, page,

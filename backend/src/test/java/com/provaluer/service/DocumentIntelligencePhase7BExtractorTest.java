@@ -137,8 +137,8 @@ public class DocumentIntelligencePhase7BExtractorTest {
         assertEquals(2, areas.size());
         assertTrue(areas.stream().allMatch(c -> "CONFLICT_SUGGESTION".equals(c.getStatus())));
         assertTrue(areas.stream().allMatch(c -> c.getReviewFlagsJson().contains("MULTI_PROPERTY_REVIEW_REQUIRED")));
-        // Never invents SURVEY_NO or PLOT_NO keys
-        assertTrue(out.stream().noneMatch(c -> c.getFieldKey().contains("SURVEY") || c.getFieldKey().contains("PLOT_NO")));
+        // Never invents unapproved SURVEY_NO or PLOT_NO keys (template 58 uses verified PLOT_NO_SURVEY_NO_1)
+        assertTrue(out.stream().noneMatch(c -> "SURVEY_NO".equals(c.getFieldKey()) || "PLOT_NO".equals(c.getFieldKey())));
     }
 
     @Test

@@ -26,6 +26,10 @@ public class DocumentIntelligenceFieldAllowlist {
             "PLINTH_AREA",
             "SALEABLE_AREA",
             "UNDIVIDED_LAND_AREA",
+            "EAST_1",
+            "WEST_1",
+            "NORTH_1",
+            "SOUTH_1",
             "FLOOR_ON_WHICH_THIS_PROPERTY_IS_LOCATED_1",
             "TOTAL_NO_OF_FLOORS_1",
             "STRUCTURE_TYPE",
@@ -72,9 +76,29 @@ public class DocumentIntelligenceFieldAllowlist {
             "LIST_OF_DOCUMENTS_1"
     );
 
+    private static final Set<String> LAND_AND_BUILDING_58_ALLOWED = Set.of(
+            "NAME_OF_THE_OWNER",
+            "OWNER_ADDRESS",
+            "PROPERTY_ADDRESS",
+            "PROPERTY_DESCRIPTION",
+            "LAND_AREA",
+            "LAND_MARK",
+            "EAST_1",
+            "WEST_1",
+            "NORTH_1",
+            "SOUTH_1",
+            "PLOT_NO_SURVEY_NO_1",
+            "DOCUMENTS_PERUSED",
+            "APPROVED_LAND_USE_1",
+            "STATUS_OF_TENURE_1",
+            "ALLOTMENT_DATE",
+            "BRANCH_NAME",
+            "LIST_OF_DOCUMENTS_1"
+    );
+
     private static final Map<Long, Set<String>> TEMPLATE_ALLOWLISTS = Map.of(
             57L, FLAT_57_ALLOWED,
-            58L, LAND_AND_BUILDING_ALLOWED,
+            58L, LAND_AND_BUILDING_58_ALLOWED,
             59L, LAND_AND_BUILDING_ALLOWED,
             60L, LAND_ONLY_ALLOWED,
             61L, LAND_ONLY_ALLOWED

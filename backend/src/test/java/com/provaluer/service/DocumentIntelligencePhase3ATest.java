@@ -56,7 +56,8 @@ public class DocumentIntelligencePhase3ATest {
         assertFalse(allowlist.isDeedBoundaryContextAllowed(58L, "EAST_1", false, false));
         assertFalse(allowlist.isDeedBoundaryContextAllowed(58L, "EAST_1", true, true));
         assertFalse(allowlist.isDeedBoundaryContextAllowed(58L, "EAST_2", true, false));
-        assertFalse(allowlist.isDeedBoundaryContextAllowed(57L, "EAST_1", true, false));
+        assertTrue(allowlist.isDeedBoundaryContextAllowed(57L, "EAST_1", true, false));
+        assertFalse(allowlist.isDeedBoundaryContextAllowed(57L, "EAST_2", true, false));
     }
 
     @Test
