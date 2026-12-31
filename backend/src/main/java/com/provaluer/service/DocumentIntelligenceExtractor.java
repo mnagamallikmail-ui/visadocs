@@ -63,7 +63,7 @@ public class DocumentIntelligenceExtractor {
     }
 
     private static final String NEXT_LABEL_BOUNDARY =
-            "(?=\\s+(?:Property\\s+Address|Owner\\s+Address|Owner(?:\\s+Name)?|Vendor|Seller|Executant|Claimant|Purchaser|Vendee|Buyer|Land\\s+Area|Plot\\s+Area|Carpet\\s+Area|Plinth\\s+Area|Built[-\\s]?up\\s+Area|Saleable\\s+Area|Super\\s+Built[-\\s]?up\\s+Area|UDS|Undivided\\s+(?:Land\\s+)?Share|Survey\\s+No\\.?|Sy\\.?\\s*No\\.?|Plot\\s+No\\.?|Doc\\.?\\s*No\\.?|Deed\\s+No\\.?|Allotment\\s+Date|Registration\\s+Date|Extent|North|South|East|West|संपत्ति\\s+पता|मालिक\\s+पता|क्षेत्रफल|ఆస్తి\\s+చిరునామా|యజమాని\\s+చిరునామా|విస్తీర్ణం|சொத்து\\s+முகவரி|உரிமையாளர்\\s+முகவரி|பரப்பளவு|ಆಸ್ತಿ\\s+ವಿಳಾಸ|ಮಾಲೀಕ\\s+ವಿಳಾಸ|ವಿಸ್ತೀರ್ಣ|വസ്തു\\s+വിലാസം|ഉടമ\\s+വിലാസം|വിസ്തീർണ്ണം|उत्तर|दक्षिण|पूर्व|पश्चिम|ఉత్తరం|దక్షిణం|తూర్పు|పడమర|வடக்கு|தெற்கு|கிழக்கு|மேற்கு|ಉತ್ತರ|ದಕ್ಷಿಣ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|വടക്ക്|തെക്ക്|കിഴക്ക്|പടിഞ്ഞാറ്)\\s*[:\\-#]?|\\r?\\n|$)";
+            "(?=\\s+(?:Property\\s+Address|Owner\\s+Address|Owner(?:\\s+Name)?|Vendor|Seller|Executant|Claimant|Purchaser|Vendee|Buyer|Land\\s+Area|Plot\\s+Area|Carpet\\s+Area|Plinth\\s+Area|Built[-\\s]?up\\s+Area|Saleable\\s+Area|Super\\s+Built[-\\s]?up\\s+Area|UDS|Undivided\\s+(?:Land\\s+)?Share|Survey\\s+No\\.?|Sy\\.?\\s*No\\.?|Plot\\s+No\\.?|Doc\\.?\\s*No\\.?|Deed\\s+No\\.?|Allotment\\s+Date|Registration\\s+Date|Extent|North|South|East|West|Schedule\\s+of\\s+Property|संपत्ति\\s+पता|मालिक\\s+पता|क्षेत्रफल|ఆస్తి\\s+చిరునామా|యజమాని\\s+చిరునామా|విస్తీర్ణం|சொத்து\\s+முகவரி|உரிமையாளர்\\s+முகவரி|பரப்பளவு|ಆಸ್ತಿ\\s+ವಿಳಾಸ|ಮಾಲೀಕ\\s+ವಿಳಾಸ|ವಿಸ್ತೀರ್ಣ|വസ്തു\\s+വിലാസം|ഉടമ\\s+വിലാസം|വിസ്തീർണ്ണം|उत्तर|दक्षिण|पूर्व|पश्चिम|ఉత్తరం|దక్షిణం|తూర్పు|పడమర|வடக்கு|தெற்கு|கிழக்கு|மேற்கு|ಉತ್ತರ|ದಕ್ಷಿಣ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|വടക്ക്|തെക്ക്|കിഴക്ക്|പടിഞ്ഞാറ്)\\s*[:\\-#]?|\\r?\\n|$)";
 
     // Strict owner-only pattern (never matches Vendor/Seller/Executant)
     private static final Pattern OWNER_STRICT_PATTERN = Pattern.compile(
@@ -125,7 +125,7 @@ public class DocumentIntelligenceExtractor {
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private static final Pattern LINE_LABEL_START = Pattern.compile(
-            "^\\s*(?:Property\\s+Address|Owner\\s+Address|Owner(?:\\s+Name)?|Vendor|Seller|Executant|Claimant|Purchaser|Vendee|Buyer|Land\\s+Area|Plot\\s+Area|Carpet\\s+Area|Plinth\\s+Area|Built[-\\s]?up\\s+Area|Saleable\\s+Area|Super\\s+Built[-\\s]?up\\s+Area|UDS|Undivided\\s+(?:Land\\s+)?Share|Survey\\s+No\\.?|Sy\\.?\\s*No\\.?|Plot\\s+No\\.?|Doc\\.?\\s*No\\.?|Deed\\s+No\\.?|Allotment\\s+Date|Registration\\s+Date|Extent|North|South|East|West|Schedule\\s*[-A-Z0-9]|Page\\s+\\d+|उत्तर|दक्षिण|पूर्व|पश्चिम|ఉత్తరం|దక్షిణం|తూర్పు|పడమర|வடக்கு|தெற்கு|கிழக்கு|மேற்கு|ಉತ್ತರ|ದಕ್ಷಿಣ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|വടക്ക്|തെക്ക്|കിഴക്ക്|പടിഞ്ഞാറ്)\\b",
+            "^\\s*(?:Property\\s+Address|Owner\\s+Address|Owner(?:\\s+Name)?|Vendor|Seller|Executant|Claimant|Purchaser|Vendee|Buyer|Land\\s+Area|Plot\\s+Area|Carpet\\s+Area|Plinth\\s+Area|Built[-\\s]?up\\s+Area|Saleable\\s+Area|Super\\s+Built[-\\s]?up\\s+Area|UDS|Undivided\\s+(?:Land\\s+)?Share|Survey\\s+No\\.?|Sy\\.?\\s*No\\.?|Plot\\s+No\\.?|Doc\\.?\\s*No\\.?|Deed\\s+No\\.?|Allotment\\s+Date|Registration\\s+Date|Extent|North|South|East|West|Schedule\\s+of\\s+Property|Schedule\\s*[-A-Z0-9]|Page\\s+\\d+|उत्तर|दक्षिण|पूर्व|पश्चिम|ఉత్తరం|దక్షిణం|తూర్పు|పడమర|வடக்கு|தெற்கு|கிழக்கு|மேற்கு|ಉತ್ತರ|ದಕ್ಷಿಣ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|വടക്ക്|തെക്ക്|കിഴക്ക്|പടിഞ്ഞാറ്)\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private static final Pattern MULTILINE_ELIGIBLE_START = Pattern.compile(
@@ -650,14 +650,89 @@ public class DocumentIntelligenceExtractor {
                 && b.x0() <= b.x1() && b.y0() <= b.y1();
     }
 
+    private static String normalizeBboxToken(String raw) {
+        if (raw == null) return "";
+        return raw.trim()
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("^[\\s,;:.\\-–—\"'()\\[\\]]+|[\\s,;:.\\-–—\"'()\\[\\]]+$", "");
+    }
+
+    /**
+     * Phase 8C: computes the normalized union bounding box spanning all contiguous
+     * OCR word blocks matching the extracted phrase. Never includes unrelated neighbors
+     * and returns null when evidence cannot be reliably grounded.
+     */
     private BBoxPayload findGroundedBbox(List<TextBlockPayload> blocks, String value) {
         if (blocks == null || blocks.isEmpty() || value == null || value.isBlank()) {
             return null;
         }
+        String[] rawTokens = value.trim().split("\\s+");
+        List<String> targetTokens = new ArrayList<>();
+        for (String t : rawTokens) {
+            String nt = normalizeBboxToken(t);
+            if (!nt.isEmpty()) {
+                targetTokens.add(nt);
+            }
+        }
+        if (targetTokens.isEmpty()) {
+            return null;
+        }
+
+        List<TextBlockPayload> nonEmptyBlocks = new ArrayList<>();
+        List<String> blockTokens = new ArrayList<>();
+        for (TextBlockPayload blk : blocks) {
+            if (blk == null || blk.text() == null) continue;
+            String bt = normalizeBboxToken(blk.text());
+            if (!bt.isEmpty()) {
+                nonEmptyBlocks.add(blk);
+                blockTokens.add(bt);
+            }
+        }
+
+        // 1. Exact contiguous multi-word phrase span -> union bbox of every matched block
+        int n = targetTokens.size();
+        for (int i = 0; i + n <= blockTokens.size(); i++) {
+            boolean allMatch = true;
+            for (int j = 0; j < n; j++) {
+                if (!blockTokens.get(i + j).equals(targetTokens.get(j))) {
+                    allMatch = false;
+                    break;
+                }
+            }
+            if (allMatch) {
+                double x0 = Double.POSITIVE_INFINITY;
+                double y0 = Double.POSITIVE_INFINITY;
+                double x1 = Double.NEGATIVE_INFINITY;
+                double y1 = Double.NEGATIVE_INFINITY;
+                boolean anyValid = false;
+                for (int j = 0; j < n; j++) {
+                    BBoxPayload bb = nonEmptyBlocks.get(i + j).bbox();
+                    if (isValidBbox(bb)) {
+                        x0 = Math.min(x0, bb.x0());
+                        y0 = Math.min(y0, bb.y0());
+                        x1 = Math.max(x1, bb.x1());
+                        y1 = Math.max(y1, bb.y1());
+                        anyValid = true;
+                    }
+                }
+                if (anyValid) {
+                    BBoxPayload union = new BBoxPayload(x0, y0, x1, y1);
+                    if (isValidBbox(union)) {
+                        return union;
+                    }
+                }
+                return null;
+            }
+        }
+
+        // 2. Conservative fallback: single matching block whose normalized text is contained in value
         String needle = value.trim().toLowerCase(Locale.ROOT);
         for (TextBlockPayload blk : blocks) {
-            if (blk.text() != null && !blk.text().isBlank() && needle.contains(blk.text().trim().toLowerCase(Locale.ROOT))) {
-                return blk.bbox();
+            if (blk != null && blk.text() != null) {
+                String bt = blk.text().trim().toLowerCase(Locale.ROOT);
+                if (bt.length() >= 2 && needle.contains(bt)) {
+                    return blk.bbox();
+                }
             }
         }
         return null;

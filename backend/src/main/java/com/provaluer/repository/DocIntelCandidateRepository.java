@@ -21,4 +21,6 @@ public interface DocIntelCandidateRepository extends JpaRepository<DocIntelCandi
     boolean existsByOrderIdAndStatusIn(Long orderId, List<String> statuses);
 
     long countByOrderId(Long orderId);
+
+    long countByDocumentIdAndJobId(Long documentId, Long jobId);
 }

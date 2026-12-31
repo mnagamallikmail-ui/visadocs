@@ -460,7 +460,8 @@ public class DocumentIntelligenceProcessingService {
         DocIntelJob job = jobRepository.findFirstByDocumentIdOrderByCreatedAtDesc(doc.getId())
                 .orElseThrow(() -> new NoSuchElementException("Job not found for document"));
         int pages = pageRepository.findByDocumentIdOrderByPageNumberAsc(doc.getId()).size();
-        JobStatusView base = toView(job, pages, 0, false);
+        int candidates = Math.toIntExact(candidateRepository.countByDocumentIdAndJobId(doc.getId(), job.getId()));
+        JobStatusView base = toView(job, pages, candidates, false);
         // Query ephemeral worker progress OUTSIDE any DB lock/transaction; never fail /job status.
         if ("PROCESSING".equals(base.status())) {
             DocumentIntelligenceWorkerClient.WorkerProgress p = workerClient.fetchActiveProgress(base.jobId());
@@ -545,7 +546,8 @@ public class DocumentIntelligenceProcessingService {
         String currentStatus = job.getStatus();
         if ("COMPLETED".equals(currentStatus)) {
             int pages = pageRepository.findByDocumentIdOrderByPageNumberAsc(docId).size();
-            return toView(job, pages, 0, true);
+            int candidates = Math.toIntExact(candidateRepository.countByDocumentIdAndJobId(docId, job.getId()));
+            return toView(job, pages, candidates, true);
         }
         if ("QUEUED".equals(currentStatus) || "PROCESSING".equals(currentStatus)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
