@@ -16,7 +16,6 @@ public class DocumentWorkspaceResponse implements Serializable {
     private JsonNode documentDom;
     private Integer workspaceRevision = 1;
     private Map<String, String> fieldAuthorities;
-    private boolean docIntelEnabled = false;
 
     public DocumentWorkspaceResponse() {}
 
@@ -70,7 +69,4 @@ public class DocumentWorkspaceResponse implements Serializable {
 
     public Map<String, String> getFieldAuthorities() { return fieldAuthorities; }
     public void setFieldAuthorities(Map<String, String> fieldAuthorities) { this.fieldAuthorities = fieldAuthorities; }
-
-    public boolean isDocIntelEnabled() { return docIntelEnabled; }
-    public void setDocIntelEnabled(boolean docIntelEnabled) { this.docIntelEnabled = docIntelEnabled; }
 }

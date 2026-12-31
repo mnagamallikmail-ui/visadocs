@@ -88,12 +88,6 @@ public class OrderController {
     private com.provaluer.service.DocumentWorkspaceService documentWorkspaceService;
 
     @Autowired
-    private com.provaluer.service.DocumentIntelligenceService documentIntelligenceService;
-
-    @Autowired(required = false)
-    private com.provaluer.service.DocumentIntelligenceGateService documentIntelligenceGateService;
-
-    @Autowired
     private com.provaluer.service.QuotePdfGeneratorService quotePdfGeneratorService;
 
     @Autowired
@@ -219,11 +213,6 @@ public class OrderController {
 
         List<OrderDocument> existingDocs = orderDocumentRepository.findAllByOrderId(id);
         orderDocumentRepository.deleteAll(existingDocs);
-
-        String deleteDraftRole = principal.getAuthorities().stream()
-                .map(a -> a.getAuthority().replace("ROLE_", ""))
-                .findFirst().orElse("CLIENT");
-        documentIntelligenceService.purgeOrderArtifacts(id, principal.getId(), deleteDraftRole);
 
         orderRepository.delete(order);
         return ResponseEntity.ok("Draft order deleted successfully");
@@ -1408,16 +1397,6 @@ public class OrderController {
                         .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
                         .contentLength(docxContent.length)
                         .body(docxContent);
-            }
-
-            // Close fresh-DOCX compilation bypass without affecting stored historical FINAL_DOCX downloads
-            if (documentIntelligenceGateService != null) {
-                try {
-                    documentIntelligenceGateService.assertCanFinalize(id);
-                } catch (ResponseStatusException rse) {
-                    return ResponseEntity.status(rse.getStatusCode())
-                            .body(Map.of("error", rse.getReason() != null ? rse.getReason() : "Unresolved Document Intelligence drafts"));
-                }
             }
 
             Long templateId = order.getTemplateId();

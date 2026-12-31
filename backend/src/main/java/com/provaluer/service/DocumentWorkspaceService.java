@@ -40,15 +40,6 @@ public class DocumentWorkspaceService {
 
     // Repositories for document workspace persistence
     @Autowired
-    private DocumentIntelligenceGateService documentIntelligenceGateService;
-
-    @Autowired(required = false)
-    private FeatureFlagService featureFlagService;
-
-    @Autowired(required = false)
-    private DocumentIntelligenceFieldAllowlist documentIntelligenceFieldAllowlist;
-
-    @Autowired
     private OrderRepository orderRepository;
 
     @Autowired
@@ -829,37 +820,7 @@ public class DocumentWorkspaceService {
                 order.getWorkspaceRevision() != null ? order.getWorkspaceRevision() : 1
         );
         resp.setFieldAuthorities(getFieldAuthorities(orderId));
-        resp.setDocIntelEnabled(computeDocIntelEnabled(order, principal, readOnly));
         return resp;
-    }
-
-    /**
-     * Strictly server-side capability computation for Document Intelligence UI exposure.
-     * Defaults false and fails closed for disabled flag, read-only/locked orders,
-     * unauthorized roles (e.g. CLIENT), or unsupported template IDs.
-     */
-    boolean computeDocIntelEnabled(Order order, UserDetailsImpl principal, boolean readOnly) {
-        if (order == null || principal == null || readOnly) {
-            return false;
-        }
-        if (featureFlagService == null || !featureFlagService.isDocIntelEnabled(principal)) {
-            return false;
-        }
-        if (order.isArchivalLocked() || "CLOSED".equalsIgnoreCase(order.getStatus())) {
-            return false;
-        }
-        boolean isStaff = principal.getAuthorities() != null && principal.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_PA".equals(a.getAuthority())
-                        || "ROLE_SPA".equals(a.getAuthority())
-                        || "ROLE_ADMIN".equals(a.getAuthority())
-                        || "ROLE_SUPER_ADMIN".equals(a.getAuthority()));
-        if (!isStaff) {
-            return false;
-        }
-        if (order.getTemplateId() == null || documentIntelligenceFieldAllowlist == null) {
-            return false;
-        }
-        return documentIntelligenceFieldAllowlist.getVerifiedTemplateIds().contains(order.getTemplateId());
     }
 
     /**
@@ -871,10 +832,6 @@ public class DocumentWorkspaceService {
                 .orElseThrow(() -> new NoSuchElementException("Order not found with ID: " + orderId));
 
         validateOrderAccess(order, principal, "APPROVE");
-
-        if (documentIntelligenceGateService != null) {
-            documentIntelligenceGateService.assertCanFinalize(orderId);
-        }
 
         try {
             String json = objectMapper.writeValueAsString(overrides != null ? overrides : Collections.emptyMap());
@@ -1420,10 +1377,6 @@ public class DocumentWorkspaceService {
                     "Order must be in DRAFTING, WORKSPACE_READY, ASSIGNED, or ACTION_NEEDED status to submit to SPA. Current status: " + order.getStatus());
         }
 
-        if (documentIntelligenceGateService != null) {
-            documentIntelligenceGateService.assertCanFinalize(orderId);
-        }
-
         DraftValidationResponseDto validation = validateDraft(orderId, principal);
         if (!validation.isValid()) {
             List<String> allErrors = new ArrayList<>();
@@ -1488,10 +1441,6 @@ public class DocumentWorkspaceService {
                 .orElseThrow(() -> new NoSuchElementException("Order not found with ID: " + orderId));
 
         validateOrderAccess(order, principal, "APPROVE");
-
-        if (documentIntelligenceGateService != null) {
-            documentIntelligenceGateService.assertCanFinalize(orderId);
-        }
 
         // 1. Save modified values if provided with strict authority provenance
         int actorRank = com.provaluer.util.AuthorityGovernance.resolveRank(principal);
@@ -1661,10 +1610,6 @@ public class DocumentWorkspaceService {
                 .orElseThrow(() -> new NoSuchElementException("Order not found with ID: " + orderId));
 
         validateOrderAccess(order, principal, "GENERATE_PDF");
-
-        if (documentIntelligenceGateService != null) {
-            documentIntelligenceGateService.assertCanFinalize(orderId);
-        }
 
         List<OrderDocument> docs = orderDocumentRepository.findAllByOrderId(orderId);
         Optional<OrderDocument> finalDocxOpt = docs.stream()

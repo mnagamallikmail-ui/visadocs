@@ -54,7 +54,6 @@ public class SuperAdminController {
     @Autowired private SlaService slaService;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private DocumentWorkspaceService documentWorkspaceService;
-    @Autowired private com.provaluer.service.DocumentIntelligenceService documentIntelligenceService;
     @Autowired private TemplateProcessingService templateProcessingService;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
@@ -235,11 +234,10 @@ public class SuperAdminController {
             }
             String username = user.getUsername();
 
-            // 1. Cascade: remove order inputs and DocIntel document artifacts (preserving immutable audit logs)
+            // 1. Cascade: remove order inputs (preserving immutable audit logs)
             List<Order> userOrders = orderRepository.findAllByClientId(id);
             for (Order order : userOrders) {
                 orderInputRepository.deleteByOrderId(order.getId());
-                documentIntelligenceService.purgeOrderArtifacts(order.getId(), actorId(), "SUPER_ADMIN");
             }
 
             // 2. Cascade: remove the orders themselves
@@ -1012,7 +1010,6 @@ public class SuperAdminController {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found with id: " + id));
         String reportNum = order.getReportNumber();
-        documentIntelligenceService.purgeOrderArtifacts(id, actorId(), "SUPER_ADMIN");
         orderRepository.delete(order);
         auditLogService.log(actorId(), actorEmail(), "SUPER_ADMIN", "ORDER_PURGED", "ORDER",
                 String.valueOf(id), null, null, "Permanently purged order #" + id + " (" + reportNum + ")");
@@ -1175,8 +1172,6 @@ public class SuperAdminController {
 
         long docsDeleted = orderDocumentRepository.count();
         orderDocumentRepository.deleteAll();
-
-        documentIntelligenceService.purgeAllArtifacts(actorId(), "SUPER_ADMIN");
 
         long inputsDeleted = orderInputRepository.count();
         orderInputRepository.deleteAll();

@@ -52,7 +52,6 @@ public class DeliveryService {
     @Autowired private ObjectMapper objectMapper;
     @Autowired private TelegramNotificationService telegramNotificationService;
     @Autowired(required = false) private DocumentWorkspaceService documentWorkspaceService;
-    @Autowired(required = false) private DocumentIntelligenceGateService documentIntelligenceGateService;
 
     /**
      * SPRINT 8: Delivery Gate Evaluation (SNAPSHOT_CREATED → DELIVERY_READY)
@@ -151,10 +150,6 @@ public class DeliveryService {
 
         if (!"DELIVERY_READY".equalsIgnoreCase(order.getStatus())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Order #" + orderId + " is in status '" + order.getStatus() + "'. It must be in DELIVERY_READY to release.");
-        }
-
-        if (documentIntelligenceGateService != null) {
-            documentIntelligenceGateService.assertCanFinalize(orderId);
         }
 
         ValuationSnapshot snapshot = valuationSnapshotRepository.findFirstByOrderIdOrderByVersionNumberDesc(orderId)

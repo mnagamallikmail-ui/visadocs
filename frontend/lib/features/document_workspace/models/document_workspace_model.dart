@@ -18,7 +18,6 @@ class DocumentWorkspaceModel {
   final bool readOnly;
   final int workspaceRevision;
   final Map<String, String> fieldAuthorities;
-  final bool docIntelEnabled;
 
   const DocumentWorkspaceModel({
     required this.orderId,
@@ -30,7 +29,6 @@ class DocumentWorkspaceModel {
     this.readOnly = false,
     this.workspaceRevision = 1,
     this.fieldAuthorities = const {},
-    this.docIntelEnabled = false,
   });
 
   factory DocumentWorkspaceModel.fromJson(Map<String, dynamic> json) {
@@ -74,7 +72,6 @@ class DocumentWorkspaceModel {
       readOnly: json['readOnly'] as bool? ?? false,
       workspaceRevision: json['workspaceRevision'] as int? ?? 1,
       fieldAuthorities: parsedAuthorities,
-      docIntelEnabled: json['docIntelEnabled'] as bool? ?? false,
     );
   }
 
@@ -98,7 +95,6 @@ class DocumentWorkspaceModel {
     StudioDocumentModel? documentDom,
     bool? readOnly,
     int? workspaceRevision,
-    bool? docIntelEnabled,
   }) {
     return DocumentWorkspaceModel(
       orderId: orderId ?? this.orderId,
@@ -110,7 +106,6 @@ class DocumentWorkspaceModel {
       readOnly: readOnly ?? this.readOnly,
       workspaceRevision: workspaceRevision ?? this.workspaceRevision,
       fieldAuthorities: fieldAuthorities,
-      docIntelEnabled: docIntelEnabled ?? this.docIntelEnabled,
     );
   }
 }
