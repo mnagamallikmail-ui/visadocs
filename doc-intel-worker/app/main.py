@@ -16,7 +16,7 @@ app = FastAPI(title="ProValuer DocIntel Isolated Worker", version="0.1.0", docs_
 
 # Strictly ONE job at a time (provisional VPS budget: 1 vCPU, 1024 MiB RAM)
 _JOB_SEMAPHORE = asyncio.Semaphore(1)
-_JOB_TIMEOUT_SEC = float(os.environ.get("DOC_INTEL_JOB_TIMEOUT_SEC", "240.0"))
+_JOB_TIMEOUT_SEC = float(os.environ.get("DOC_INTEL_JOB_TIMEOUT_SEC", "480.0"))
 _ACTIVE_LOCK = threading.Lock()
 _ACTIVE_JOB_ID: Optional[str] = None
 _ACTIVE_CANCEL_EVENT: Optional[threading.Event] = None

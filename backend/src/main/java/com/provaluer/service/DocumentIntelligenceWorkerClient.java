@@ -32,7 +32,7 @@ public class DocumentIntelligenceWorkerClient {
 
     public static final String EXPECTED_SCHEMA_VERSION = "1.0";
     public static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
-    public static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(250);
+    public static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(500);
     public static final Duration CANCEL_TIMEOUT = Duration.ofSeconds(3);
     public static final Duration PROGRESS_TIMEOUT = Duration.ofMillis(1500);
 
