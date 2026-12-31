@@ -17,6 +17,7 @@ class SourceEvidencePanelWidget extends StatefulWidget {
   final bool isLoadingPageImage;
   final String? pageImageError;
   final VoidCallback? onClose;
+  final ValueChanged<DocIntelCandidate>? onSelectCandidate;
   final Future<void> Function(DocIntelCandidate candidate, String adoptedEnglishValue)? onConfirm;
   final Future<void> Function(DocIntelCandidate candidate)? onReject;
   final Future<void> Function(DocIntelCandidate candidate)? onReopen;
@@ -32,6 +33,7 @@ class SourceEvidencePanelWidget extends StatefulWidget {
     this.isLoadingPageImage = false,
     this.pageImageError,
     this.onClose,
+    this.onSelectCandidate,
     this.onConfirm,
     this.onReject,
     this.onReopen,
@@ -75,10 +77,12 @@ class _SourceEvidencePanelWidgetState extends State<SourceEvidencePanelWidget> {
   }
 
   void _selectCandidate(int idx) {
+    final chosen = widget.candidates[idx];
     setState(() {
       _selectedIndex = idx;
-      _englishController.text = widget.candidates[idx].englishText;
+      _englishController.text = chosen.englishText;
     });
+    widget.onSelectCandidate?.call(chosen);
   }
 
   @override

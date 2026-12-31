@@ -464,6 +464,7 @@ class _DocIntelWorkspaceBarWidgetState extends State<DocIntelWorkspaceBarWidget>
                     isLoadingPageImage: _ctrl.isLoadingPageImage,
                     pageImageError: _ctrl.pageImageError,
                     onClose: _ctrl.clearSelection,
+                    onSelectCandidate: _ctrl.selectCandidate,
                     onConfirm: widget.isReadOnly ? null : _handleConfirm,
                     onReject: widget.isReadOnly ? null : (c) async { await _ctrl.rejectCandidate(c); },
                     onReopen: widget.isReadOnly ? null : (c) async { await _ctrl.reopenCandidate(c); },

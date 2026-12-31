@@ -15,11 +15,14 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
   final int orderId;
   final DocIntelApiService _api;
   final bool enabled;
+  final void Function(String fieldKey, String confirmedValue, int serverRevision)? onConfirmedServerSync;
 
   int _workspaceRevision;
   List<DocIntelDocumentSummary> _documents = const [];
   List<DocIntelCandidate> _candidates = const [];
   String? _selectedFieldKey;
+  int? _selectedCandidateId;
+  int _pageImageRequestSeq = 0;
   int? _pendingCandidateId;
   Uint8List? _pageImageBytes;
   bool _isLoadingPageImage = false;
@@ -40,6 +43,7 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
     required int workspaceRevision,
     required this.enabled,
     DocIntelApiService? apiService,
+    this.onConfirmedServerSync,
   })  : _workspaceRevision = workspaceRevision,
         _api = apiService ?? DocIntelApiService();
 
@@ -47,6 +51,7 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
   List<DocIntelDocumentSummary> get documents => _documents;
   List<DocIntelCandidate> get candidates => _candidates;
   String? get selectedFieldKey => _selectedFieldKey;
+  int? get selectedCandidateId => _selectedCandidateId;
   int? get pendingCandidateId => _pendingCandidateId;
   Uint8List? get pageImageBytes => _pageImageBytes;
   bool get isLoadingPageImage => _isLoadingPageImage;
@@ -459,72 +464,106 @@ class DocIntelFieldOverlayController extends ChangeNotifier {
     final key = canonicalKey(fieldKey);
     final fieldCands = candidatesForField(key);
     if (fieldCands.isEmpty) return;
+    await selectCandidate(fieldCands.first);
+  }
 
+  /// Phase 8J: Selects a specific candidate (including when switching competing
+  /// multi-document sources) and fetches that exact document/page PNG with a
+  /// monotonic request sequence guard to prevent stale image overwrites.
+  Future<void> selectCandidate(DocIntelCandidate candidate) async {
+    if (!enabled) return;
+    final key = canonicalKey(candidate.fieldKey);
     _selectedFieldKey = key;
+    _selectedCandidateId = candidate.id;
     _pageImageBytes = null;
     _pageImageError = null;
     _errorMessage = null;
-    final first = fieldCands.first;
-    _isLoadingPageImage = first.pageNumber != null;
-    notifyListeners();
+    final reqId = ++_pageImageRequestSeq;
+    _isLoadingPageImage = candidate.pageNumber != null;
+    _safeNotify();
 
-    if (first.pageNumber == null) return;
+    if (candidate.pageNumber == null) return;
     try {
       final bytes = await _api.fetchPageImageBytes(
         orderId: orderId,
-        documentId: first.documentId,
-        pageNumber: first.pageNumber!,
+        documentId: candidate.documentId,
+        pageNumber: candidate.pageNumber!,
       );
-      if (_selectedFieldKey != key) return;
+      if (_disposed || reqId != _pageImageRequestSeq || _selectedCandidateId != candidate.id) {
+        return;
+      }
       _pageImageBytes = bytes;
       _isLoadingPageImage = false;
     } on DocIntelApiException catch (e) {
-      if (_selectedFieldKey != key) return;
+      if (_disposed || reqId != _pageImageRequestSeq || _selectedCandidateId != candidate.id) {
+        return;
+      }
       _isLoadingPageImage = false;
       _pageImageError = e.isUnprocessable
-          ? 'Text/Metadata Evidence Only — Page ${first.pageNumber}'
-              '${first.paragraphIndex != null ? ', Paragraph ${first.paragraphIndex! + 1}' : ''} '
+          ? 'Text/Metadata Evidence Only — Page ${candidate.pageNumber}'
+              '${candidate.paragraphIndex != null ? ', Paragraph ${candidate.paragraphIndex! + 1}' : ''} '
               '(DOC/DOCX page preview unavailable; no highlight drawn)'
           : e.message;
     } catch (e) {
-      if (_selectedFieldKey != key) return;
+      if (_disposed || reqId != _pageImageRequestSeq || _selectedCandidateId != candidate.id) {
+        return;
+      }
       _isLoadingPageImage = false;
       _pageImageError = 'Page image unavailable: $e';
     }
-    notifyListeners();
+    _safeNotify();
   }
 
   void clearSelection() {
+    _pageImageRequestSeq++;
     _selectedFieldKey = null;
+    _selectedCandidateId = null;
     _pageImageBytes = null;
     _pageImageError = null;
-    notifyListeners();
+    _isLoadingPageImage = false;
+    _safeNotify();
   }
 
   Future<bool> confirmCandidate(DocIntelCandidate candidate, String adoptedEnglishValue) async {
     if (!enabled || _pendingCandidateId != null) return false;
+    final trimmed = adoptedEnglishValue.trim();
+    if (trimmed.isEmpty) {
+      _errorMessage = candidate.isUntranslated
+          ? 'Untranslated regional text — enter verified English manually in Source Evidence before confirming.'
+          : 'Verified English value is required before confirming candidate.';
+      _safeNotify();
+      return false;
+    }
     _pendingCandidateId = candidate.id;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotify();
     try {
       final resp = await _api.confirmCandidate(
         orderId: orderId,
         candidateId: candidate.id,
         expectedCandidateVersion: candidate.version,
         expectedWorkspaceRevision: _workspaceRevision,
-        adoptedEnglishValue: adoptedEnglishValue,
+        adoptedEnglishValue: trimmed,
       );
       _workspaceRevision = resp.workspaceRevision;
+      final confirmedValue = resp.candidate.englishText.trim().isNotEmpty
+          ? resp.candidate.englishText
+          : trimmed;
+      onConfirmedServerSync?.call(
+        resp.candidate.fieldKey,
+        confirmedValue,
+        resp.workspaceRevision,
+      );
       _statusMessage = 'Confirmed ${candidate.fieldKey} (rev ${resp.workspaceRevision}).';
       await refresh();
       return true;
     } catch (e) {
       _errorMessage = e.toString();
-      notifyListeners();
+      _safeNotify();
       return false;
     } finally {
       _pendingCandidateId = null;
-      notifyListeners();
+      _safeNotify();
     }
   }
 

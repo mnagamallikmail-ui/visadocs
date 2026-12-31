@@ -76,9 +76,27 @@ void main() {
   testWidgets('Draft overlay badge displays states, untranslated warning, read-only and hides when resolved',
       (tester) async {
     int tickCalls = 0;
-    final draft = _sampleCandidate(
+    final untranslated = _sampleCandidate(
       translationMode: 'UNTRANSLATED_FLAGGED',
       reviewFlagsJson: '["MANUAL_ENGLISH_REVIEW_REQUIRED"]',
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: DocIntelDraftOverlayBadge(
+          candidate: untranslated,
+          onConfirmTick: () => tickCalls++,
+        ),
+      ),
+    ));
+    expect(find.text('UNVERIFIED DRAFT'), findsOneWidget);
+    expect(find.text('UNTRANSLATED'), findsOneWidget);
+    // Phase 8J: Untranslated regional candidates require manual English review (no quick-tick)
+    expect(find.byKey(const Key('doc_intel_tick_1')), findsNothing);
+
+    final draft = _sampleCandidate(
+      translationMode: 'VERBATIM',
+      reviewFlagsJson: '[]',
     );
 
     await tester.pumpWidget(MaterialApp(
@@ -90,7 +108,6 @@ void main() {
       ),
     ));
     expect(find.text('UNVERIFIED DRAFT'), findsOneWidget);
-    expect(find.text('UNTRANSLATED'), findsOneWidget);
     await tester.tap(find.byKey(const Key('doc_intel_tick_1')));
     expect(tickCalls, 1);
 

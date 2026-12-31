@@ -1364,6 +1364,41 @@ class DocumentWorkspaceProvider extends ChangeNotifier {
     }
   }
 
+  /// Phase 8J: Applies a server-confirmed Document Intelligence value directly into
+  /// workspace state WITHOUT enqueueing duplicate autosave writes or silently
+  /// overwriting unsaved manual edits in [_deltaValues].
+  ///
+  /// Returns `true` when the active visible field value was updated, or `false`
+  /// when a pending manual edit on the same field was preserved (the authoritative
+  /// server revision and base model value are still synchronized).
+  bool applyConfirmedDocIntelValue(String fieldKey, String confirmedValue, int serverRevision) {
+    final model = _workspaceModel;
+    if (model == null) return false;
+    final upperKey = fieldKey.trim().toUpperCase();
+    if (upperKey.isEmpty) return false;
+
+    final nextRev = serverRevision > model.workspaceRevision ? serverRevision : model.workspaceRevision;
+    final updatedModelValues = Map<String, String>.from(model.values);
+    updatedModelValues[upperKey] = confirmedValue;
+
+    _workspaceModel = model.copyWith(
+      values: updatedModelValues,
+      workspaceRevision: nextRev,
+    );
+    _autosaveQueue?.updateRevision(nextRev);
+
+    final hasPendingManualEdit = _deltaValues.keys.any((k) => k.trim().toUpperCase() == upperKey);
+    if (!hasPendingManualEdit) {
+      _activeValues[upperKey] = confirmedValue;
+      notifyListeners();
+      return true;
+    }
+
+    // Preserve user's pending manual edit; never silently overwrite _deltaValues or _activeValues.
+    notifyListeners();
+    return false;
+  }
+
   /// Updates an in-document input value directly with reactive dependency cascade
   /// and Value Normalization Engine integration.
   void updateValue(String key, String value, {bool notify = true}) {

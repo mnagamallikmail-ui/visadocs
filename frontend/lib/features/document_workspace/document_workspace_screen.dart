@@ -203,6 +203,7 @@ class _DocumentWorkspaceScreenState extends State<DocumentWorkspaceScreen> {
         orderId: widget.orderId,
         workspaceRevision: model.workspaceRevision,
         enabled: true,
+        onConfirmedServerSync: provider.applyConfirmedDocIntelValue,
       )..refresh();
     } else {
       _docIntelController!.syncWorkspaceRevision(model.workspaceRevision);

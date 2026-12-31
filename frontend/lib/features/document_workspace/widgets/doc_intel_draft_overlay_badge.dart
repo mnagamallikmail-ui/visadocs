@@ -74,7 +74,7 @@ class DocIntelDraftOverlayBadge extends StatelessWidget {
               ],
             ),
           ),
-          if (!isReadOnly && onConfirmTick != null) ...[
+          if (!isReadOnly && onConfirmTick != null && !candidate.isUntranslated) ...[
             const SizedBox(width: 6),
             Tooltip(
               message: isPending ? 'Confirming...' : 'Confirm & save value',
