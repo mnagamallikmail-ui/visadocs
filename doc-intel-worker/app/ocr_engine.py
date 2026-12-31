@@ -162,6 +162,19 @@ def parse_tesseract_tsv(tsv_text: str, page_w: int, page_h: int) -> Tuple[str, L
     return " ".join(words), blocks, avg_conf
 
 
+def select_ocr_profile(lang_hint: Optional[str]) -> Tuple[int, Optional[int]]:
+    """
+    Phase 7Y: returns (render_dpi, tesseract_psm) for explicit OCR language hints.
+    - Explicit 'eng+tel' (either order) uses 250 DPI + PSM 4 (verified in Phase 7X).
+    - All other hints and None preserve the existing 180 DPI + default Tesseract PSM.
+    """
+    if lang_hint:
+        parts = {p.strip().lower() for p in lang_hint.split("+") if p.strip()}
+        if parts == {"eng", "tel"}:
+            return 250, 4
+    return 180, None
+
+
 def run_tesseract_ocr(
     image_path: str,
     page_w: int,
@@ -169,14 +182,19 @@ def run_tesseract_ocr(
     langs: str = ALL_SIX_LANGS,
     timeout_sec: float = DEFAULT_TESSERACT_TIMEOUT_SEC,
     cancel_event: Optional[threading.Event] = None,
+    psm: Optional[int] = None,
 ) -> Tuple[str, List[TextBlock], Optional[float], List[str]]:
     """Executes Tesseract 5 TSV OCR with strict timeout and cooperative cancellation."""
     tess = get_tesseract_cmd()
     if not tess:
         return "", [], None, ["ENGINE_UNAVAILABLE:tesseract_not_installed"]
+    cmd = [tess, image_path, "stdout", "--oem", "1", "-l", langs]
+    if psm is not None:
+        cmd.extend(["--psm", str(psm)])
+    cmd.append("tsv")
     try:
         rc, stdout, _ = _run_cancellable(
-            [tess, image_path, "stdout", "--oem", "1", "-l", langs, "tsv"],
+            cmd,
             timeout_sec=timeout_sec,
             cancel_event=cancel_event,
             text_mode=True,

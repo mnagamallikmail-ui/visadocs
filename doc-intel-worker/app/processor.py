@@ -21,6 +21,7 @@ from app.ocr_engine import (
     detect_orientation_deg,
     render_pdf_page_to_png,
     run_tesseract_ocr,
+    select_ocr_profile,
 )
 from app.schemas import (
     DocumentOcrResult,
@@ -259,11 +260,13 @@ def process_document_bytes(
                         return _fail("JOB_TIMEOUT", "Processing exceeded time budget; partial output discarded.", retryable=True, total_pages=total, pages=pages_out)
                     _emit_progress("RENDERING_PAGE", _page_pct(idx, total, 0.05), idx, total, len(pages_out))
                     png_prefix = os.path.join(tmp_dir, f"page_{idx}")
+                    render_dpi, ocr_psm = select_ocr_profile(normalized_lang_hint)
                     try:
                         png_path = render_pdf_page_to_png(
                             pdf_path,
                             idx,
                             png_prefix,
+                            dpi=render_dpi,
                             timeout_sec=min(float(DEFAULT_RENDER_TIMEOUT_SEC), rem),
                             cancel_event=cancel_event,
                         )
@@ -304,14 +307,10 @@ def process_document_bytes(
                     _emit_progress("OCR_PAGE", _page_pct(idx, total, 0.50), idx, total, len(pages_out))
                     scripts_hint = detect_scripts(native_text)
                     langs = normalized_lang_hint or (resolve_tesseract_langs(scripts_hint) if scripts_hint else ALL_SIX_LANGS)
-                    ocr_text, blocks, avg_conf, ocr_warns = run_tesseract_ocr(
-                        png_path,
-                        pw,
-                        ph,
-                        langs=langs,
-                        timeout_sec=min(float(DEFAULT_TESSERACT_TIMEOUT_SEC), rem),
-                        cancel_event=cancel_event,
-                    )
+                    ocr_kwargs = {"langs": langs, "timeout_sec": min(float(DEFAULT_TESSERACT_TIMEOUT_SEC), rem), "cancel_event": cancel_event}
+                    if ocr_psm is not None:
+                        ocr_kwargs["psm"] = ocr_psm
+                    ocr_text, blocks, avg_conf, ocr_warns = run_tesseract_ocr(png_path, pw, ph, **ocr_kwargs)
                     if "CANCELLED" in ocr_warns:
                         return _cancelled(total, pages_out)
                     if "TESSERACT_TIMEOUT" in ocr_warns and _remaining_budget() <= 0.0:
@@ -375,14 +374,11 @@ def process_document_bytes(
                     if rem <= 0.0:
                         return _fail("JOB_TIMEOUT", "Processing exceeded time budget.", retryable=True, total_pages=total, pages=pages_out)
                     _emit_progress("OCR_PAGE", _page_pct(idx, total, 0.50), idx, total, len(pages_out))
-                    ocr_text, blocks, avg_conf, ocr_warns = run_tesseract_ocr(
-                        frame_path,
-                        fw,
-                        fh,
-                        langs=active_langs,
-                        timeout_sec=min(float(DEFAULT_TESSERACT_TIMEOUT_SEC), rem),
-                        cancel_event=cancel_event,
-                    )
+                    _, ocr_psm = select_ocr_profile(normalized_lang_hint)
+                    ocr_kwargs = {"langs": active_langs, "timeout_sec": min(float(DEFAULT_TESSERACT_TIMEOUT_SEC), rem), "cancel_event": cancel_event}
+                    if ocr_psm is not None:
+                        ocr_kwargs["psm"] = ocr_psm
+                    ocr_text, blocks, avg_conf, ocr_warns = run_tesseract_ocr(frame_path, fw, fh, **ocr_kwargs)
                     if "CANCELLED" in ocr_warns:
                         return _cancelled(total, pages_out)
                     if "TESSERACT_TIMEOUT" in ocr_warns and _remaining_budget() <= 0.0:
