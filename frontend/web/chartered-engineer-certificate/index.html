@@ -195,6 +195,8 @@
       .floating-btn-phone, .floating-btn-wa { flex: 1; text-align: center; justify-content: center; }
     }
   </style>
+  <!-- DPDP Act 2023 Statutory Consent-First Telemetry Controller (shared) -->
+  <script src="/dpdp-ga4.js"></script>
 </head>
 <body>
   <div id="seo-prerender-shell">
@@ -328,18 +330,18 @@
   <!-- DPDP Compliant Telemetry & Click Handlers (Phase 6) -->
   <script>
     function trackLeadWhatsApp(service) {
-      if (typeof gtag === 'function') {
-        gtag('event', 'lead_whatsapp_click', { 'service_type': service, 'page_url': window.location.href });
+      if (typeof window.proValuerTrackEvent === 'function') {
+        window.proValuerTrackEvent('lead_whatsapp_click', { 'service_type': service, 'page_url': window.location.href });
       }
     }
     function trackLeadCall(service) {
-      if (typeof gtag === 'function') {
-        gtag('event', 'lead_call_click', { 'service_type': service, 'page_url': window.location.href });
+      if (typeof window.proValuerTrackEvent === 'function') {
+        window.proValuerTrackEvent('lead_call_click', { 'service_type': service, 'page_url': window.location.href });
       }
     }
     document.addEventListener('DOMContentLoaded', function() {
-      if (typeof gtag === 'function') {
-        gtag('event', 'service_page_open', { 'page_url': window.location.href });
+      if (typeof window.proValuerTrackEvent === 'function') {
+        window.proValuerTrackEvent('service_page_open', { 'page_url': window.location.href });
       }
     });
   </script>

@@ -257,6 +257,8 @@
       .floating-btn-phone, .floating-btn-wa { flex: 1; text-align: center; justify-content: center; }
     }
   </style>
+  <!-- DPDP Act 2023 Statutory Consent-First Telemetry Controller (shared) -->
+  <script src="/dpdp-ga4.js"></script>
 </head>
 <body>
   <div id="seo-prerender-shell">
@@ -471,5 +473,23 @@
   </div>
 
   <script src="flutter_bootstrap.js" async></script>
+
+  <!-- DPDP Consent-Gated Lead Tracking -->
+  <script>
+    (function() {
+      function track(evName) {
+        try {
+          if (typeof window.proValuerTrackEvent === 'function') {
+            window.proValuerTrackEvent(evName, { 'service_type': 'property_valuation_hyderabad' });
+          }
+        } catch (_) {}
+      }
+      document.addEventListener('click', function(ev) {
+        if (!ev.target || !ev.target.closest) return;
+        if (ev.target.closest('a[href^="https://wa.me/"]')) { track('lead_whatsapp_click'); }
+        else if (ev.target.closest('a[href^="tel:"]')) { track('lead_call_click'); }
+      });
+    })();
+  </script>
 </body>
 </html>
