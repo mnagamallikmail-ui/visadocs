@@ -618,6 +618,8 @@ footer {
 }
 
   </style>
+  <!-- DPDP Act 2023 Statutory Consent-First Telemetry Controller (shared) -->
+  <script src="/dpdp-ga4.js"></script>
 </head>
 <body>
 
@@ -1991,7 +1993,7 @@ footer {
 <h3 id="172-contextual-conversion-gateways">17.2 Contextual Conversion Gateways</h3>
 <ul>
 <li><strong>Commercial Property Owners & Developers:</strong> <a href="/services/property-valuation">Commission an Institutional Property Appraisal or Feasibility Study</a></li>
-<li><strong>Banking Panels & Insolvency Professionals:</strong> <a href="/request-valuation"">>Retain an IBBI Registered Valuer for IBC / SARFAESI Mandates (Sign In)</a></li>
+<li><strong>Banking Panels & Insolvency Professionals:</strong> <a href="/request-valuation">>Retain an IBBI Registered Valuer for IBC / SARFAESI Mandates (Sign In)</a></li>
 <li><strong>High-Net-Worth Individuals & Litigators:</strong> <a href="/services/property-valuation">Engage Section 34AB Government Approved Valuers for Tax & Court Matters</a></li>
 </ul>
 <h2 id="18-ai-seo-generative-engine-optimization-geo-blueprint">18. AI SEO & Generative Engine Optimization (GEO) Blueprint</h2>
@@ -2218,11 +2220,11 @@ footer {
 <h3 id="commission-your-institutional-property-valuation-report">Commission Your Institutional Property Valuation Report</h3>
 <p><strong>Tailored Appraisal Solutions for Your Specific Real Estate Asset & Purpose:</strong></p>
 <p></em> <strong>For Commercial Real Estate Investors, Developers & Funds:</strong> Commission institutional <strong>DCF models, Income Capitalization, and Residual Land feasibility appraisals</strong> for Grade-A office parks, retail malls, logistics hubs, and brownfield redevelopments under IVS 105 standards.</p>
-<p>👉 <strong><a href="/request-valuation"">>Request Commercial Investment / Developer Valuation (Sign In)</a></strong></p>
+<p>👉 <strong><a href="/request-valuation">>Request Commercial Investment / Developer Valuation (Sign In)</a></strong></p>
 <p><em> <strong>For Corporate CFOs, Industrialists & Banking Panels:</strong> Engage IBBI Registered Valuers (Land & Building) and Section 34AB Approved Valuers for <strong>Depreciated Replacement Cost (DRC)</strong> factory appraisals, <strong>Ind AS 16/113 balance sheet revaluations</strong>, and SARFAESI / IBC CIRP auction reserve price mandates.</p>
-<p>👉 <strong><a href="/request-valuation"">>Commission Industrial & Corporate Valuation Dossier (Sign In)</a></strong></p>
+<p>👉 <strong><a href="/request-valuation">>Commission Industrial & Corporate Valuation Dossier (Sign In)</a></strong></p>
 <p></em> <strong>For Individual Property Owners, NRIs & Legal Heirs:</strong> Protect your transactions against arbitrary circle rate tax demands under <strong>Section 50C/56(2)(x)</strong> or obtain court-certified <strong>Form O-1 Probate schedules</strong> using verified arm's-length Sales Comparison methodologies.</p>
-<p>👉 <strong><a href="https://wa.me/918500880333?text=Hi%20ProValuer%2C%20I%20need%20a%20valuation%20consultation"">>Enquire About Property Valuation (WhatsApp Advisory)</a></strong></p>
+<p>👉 <strong><a href="https://wa.me/918500880333?text=Hi%20ProValuer%2C%20I%20need%20a%20valuation%20consultation">>Enquire About Property Valuation (WhatsApp Advisory)</a></strong></p>
 <p><strong>READY FOR PUBLICATION</strong></p>
 
       <!-- Authority Knowledge Cluster -->
@@ -2319,5 +2321,22 @@ footer {
     </div>
   </footer>
 
+
+  <!-- DPDP Consent-Gated WhatsApp Lead Tracking -->
+  <script>
+    (function() {
+      function trackLeadWhatsApp(service) {
+        try {
+          if (typeof window.proValuerTrackEvent === 'function') {
+            window.proValuerTrackEvent('lead_whatsapp_click', { 'service_type': service });
+          }
+        } catch (_) {}
+      }
+      document.addEventListener('click', function(ev) {
+        var a = ev.target && ev.target.closest ? ev.target.closest('a[href^="https://wa.me/918500880333"]') : null;
+        if (a) { trackLeadWhatsApp('property_valuation_methods_guide'); }
+      });
+    })();
+  </script>
 </body>
 </html>

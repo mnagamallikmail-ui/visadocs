@@ -618,6 +618,8 @@ footer {
 }
 
   </style>
+  <!-- DPDP Act 2023 Statutory Consent-First Telemetry Controller (shared) -->
+  <script src="/dpdp-ga4.js"></script>
 </head>
 <body>
 
@@ -1667,7 +1669,7 @@ footer {
 <h3 id="122-contextual-conversion-gateways">12.2 Contextual Conversion Gateways</h3>
 <ul>
 <li></strong>For Manufacturing Promoters & CFOs:<strong> <a href="/services/property-valuation">Commission an Institutional Plant & Machinery Valuation or FAR Audit</a></li>
-<li></strong>For Insolvency Professionals & Banks:<strong> <a href="/request-valuation"">>Retain an IBBI Registered Valuer (P&M) for CIRP / SARFAESI Mandates (Sign In)</a></li>
+<li></strong>For Insolvency Professionals & Banks:<strong> <a href="/request-valuation">>Retain an IBBI Registered Valuer (P&M) for CIRP / SARFAESI Mandates (Sign In)</a></li>
 <li></strong>For Industrial Insurance Officers:<strong> <a href="/services/property-valuation">Schedule an Insurance Reinstatement Value (RVC) Assessment</a></li>
 </ul>
 <h2 id="13-ai-seo-generative-engine-optimization-geo-blueprint">13. AI SEO & Generative Engine Optimization (GEO) Blueprint</h2>
@@ -1855,11 +1857,11 @@ footer {
 <h3 id="commission-your-certified-industrial-machinery-appraisal">Commission Your Certified Industrial Machinery Appraisal</h3>
 <p></strong>Tailored Statutory Solutions for Your Specific Industrial & Corporate Mandate:*<em></p>
 <p></em> <strong>For Corporate CFOs, Plant Heads & Manufacturing Promoters:</strong> Execute exhaustive <strong>Fixed Asset Register (FAR) barcoding and reconciliation</strong>, Modern Equivalent Asset (MEA) DRC models, and <strong>Ind AS 16 / Ind AS 36 impairment audits</strong> for balance sheet optimization.</p>
-<p>👉 <strong><a href="/request-valuation"">>Commission Plant & Machinery Balance Sheet Valuation (Sign In)</a></strong></p>
+<p>👉 <strong><a href="/request-valuation">>Commission Plant & Machinery Balance Sheet Valuation (Sign In)</a></strong></p>
 <p><em> <strong>For Insolvency Professionals (IPs) & Liquidators:</strong> Appoint IBBI Registered Valuers (P&M) under <strong>IBC Regulations 27 and 35</strong> for certified Fair Value and Liquidation Value determinations defensible before the Committee of Creditors (CoC) and NCLT.</p>
-<p>👉 <strong><a href="/request-valuation"">>Retain IBBI Registered Valuer for IBC Mandate (Sign In)</a></strong></p>
+<p>👉 <strong><a href="/request-valuation">>Retain IBBI Registered Valuer for IBC Mandate (Sign In)</a></strong></p>
 <p></em> <strong>For Industrial Risk Managers, Insurers & Plant Operators:</strong> Obtain certified <strong>Insurance Reinstatement Value Clause (RVC)</strong> appraisal dossiers to protect your factory against catastrophic losses and defeat penal Condition of Average under-insurance deductions.</p>
-<p>👉 <strong><a href="https://wa.me/918500880333?text=Hi%20ProValuer%2C%20I%20need%20a%20valuation%20consultation"">>Enquire About Industrial Insurance Valuation (WhatsApp Advisory)</a></strong></p>
+<p>👉 <strong><a href="https://wa.me/918500880333?text=Hi%20ProValuer%2C%20I%20need%20a%20valuation%20consultation">>Enquire About Industrial Insurance Valuation (WhatsApp Advisory)</a></strong></p>
 <p><strong>READY FOR PUBLICATION</strong></p>
 
       <!-- Authority Knowledge Cluster -->
@@ -1956,5 +1958,22 @@ footer {
     </div>
   </footer>
 
+
+  <!-- DPDP Consent-Gated WhatsApp Lead Tracking -->
+  <script>
+    (function() {
+      function trackLeadWhatsApp(service) {
+        try {
+          if (typeof window.proValuerTrackEvent === 'function') {
+            window.proValuerTrackEvent('lead_whatsapp_click', { 'service_type': service });
+          }
+        } catch (_) {}
+      }
+      document.addEventListener('click', function(ev) {
+        var a = ev.target && ev.target.closest ? ev.target.closest('a[href^="https://wa.me/918500880333"]') : null;
+        if (a) { trackLeadWhatsApp('plant_and_machinery_guide'); }
+      });
+    })();
+  </script>
 </body>
 </html>

@@ -626,6 +626,8 @@ footer {
 }
 
   </style>
+  <!-- DPDP Act 2023 Statutory Consent-First Telemetry Controller (shared) -->
+  <script src="/dpdp-ga4.js"></script>
 </head>
 <body>
 
@@ -1925,7 +1927,7 @@ footer {
 <ul>
 <li><strong>For Students & Parents:</strong> <a href="/services/visa-and-immigration-valuations">Book an Express 24-48 Hour Visa Property Valuation Package</a></li>
 <li><strong>For EB-5 & Golden Visa Investors:</strong> <a href="/services/property-valuation">Schedule a Private Client Source of Funds Valuation Consultation</a></li>
-<li><strong>For CAs & Immigration Attorneys:</strong> <a href="/request-valuation"">>Request Valuation via Client Portal (Sign In)</a></li>
+<li><strong>For CAs & Immigration Attorneys:</strong> <a href="/request-valuation">>Request Valuation via Client Portal (Sign In)</a></li>
 </ul>
 <h3 id="173-anchor-text-optimization-matrix">17.3 Anchor Text Optimization Matrix</h3>
 <table>
@@ -2179,13 +2181,13 @@ footer {
 <h3 id="202-commission-your-embassy-compliant-valuation-net-worth-dossier">20.2 Commission Your Embassy-Compliant Valuation & Net Worth Dossier</h3>
 <p><strong>Tailored Statutory Solutions for Your Specific Visa & Immigration Path:</strong></p>
 <p><em> <strong>For International Students & Sponsoring Parents:</strong> Secure unassailable <strong>Section 34AB Property Valuation Reports</strong> and <strong>CA Net Worth Certificates with verified UDIN</strong> within 24–48 hours to overcome US INA 214(b) home ties scrutiny, Canada SDS/Non-SDS financial criteria, and Australia Subclass 500 Genuine Student checks.</p>
-<p>👉 <strong><a href="https://wa.me/918500880333?text=Hi%20ProValuer%2C%20I%20need%20a%20valuation%20consultation"">>Enquire About Student Visa Valuation (WhatsApp Advisory)</a></strong></p>
+<p>👉 <strong><a href="https://wa.me/918500880333?text=Hi%20ProValuer%2C%20I%20need%20a%20valuation%20consultation">>Enquire About Student Visa Valuation (WhatsApp Advisory)</a></strong></p>
 <p></em> <strong>For EB-5 Investors & Golden Visa Applicants:</strong> Procure comprehensive <strong>Source of Funds (SOF) real estate appraisals</strong>, mortgage equity statements, and multi-asset audit dossiers compliant with US USCIS 8 CFR § 204.6 and UAE Golden Visa thresholds.</p>
-<p>👉 <strong><a href="https://wa.me/918500880333?text=Hi%20ProValuer%2C%20I%20need%20a%20valuation%20consultation"">>Enquire About EB-5 / Golden Visa Valuation (WhatsApp Advisory)</a></strong></p>
+<p>👉 <strong><a href="https://wa.me/918500880333?text=Hi%20ProValuer%2C%20I%20need%20a%20valuation%20consultation">>Enquire About EB-5 / Golden Visa Valuation (WhatsApp Advisory)</a></strong></p>
 <ul>
 <li><strong>For Immigration Attorneys & Study Abroad Consultants:</strong> Establish an institutional partnership with ProValuer for priority white-label turnarounds, direct CA/Valuer coordination, and dedicated embassy compliance support across India.</li>
 </ul>
-<p>👉 <strong><a href="https://wa.me/918500880333?text=Hi%20ProValuer%2C%20I%20need%20a%20valuation%20consultation"">>Discuss Institutional Valuation Services (WhatsApp Advisory)</a></strong></p>
+<p>👉 <strong><a href="https://wa.me/918500880333?text=Hi%20ProValuer%2C%20I%20need%20a%20valuation%20consultation">>Discuss Institutional Valuation Services (WhatsApp Advisory)</a></strong></p>
 <h3 id="203-formal-sign-off">20.3 Formal Sign-Off</h3>
 <p>This treatise stands as India’s definitive institutional authority guide on Visa and Immigration Valuation, CA Net Worth Certification, and Embassy Financial Compliance.</p>
 <p><strong>READY FOR PUBLICATION</strong></p>
@@ -2284,5 +2286,22 @@ footer {
     </div>
   </footer>
 
+
+  <!-- DPDP Consent-Gated WhatsApp Lead Tracking -->
+  <script>
+    (function() {
+      function trackLeadWhatsApp(service) {
+        try {
+          if (typeof window.proValuerTrackEvent === 'function') {
+            window.proValuerTrackEvent('lead_whatsapp_click', { 'service_type': service });
+          }
+        } catch (_) {}
+      }
+      document.addEventListener('click', function(ev) {
+        var a = ev.target && ev.target.closest ? ev.target.closest('a[href^="https://wa.me/918500880333"]') : null;
+        if (a) { trackLeadWhatsApp('visa_and_immigration_guide'); }
+      });
+    })();
+  </script>
 </body>
 </html>

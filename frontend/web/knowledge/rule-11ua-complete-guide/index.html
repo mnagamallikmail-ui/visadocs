@@ -624,6 +624,8 @@ footer {
 }
 
   </style>
+  <!-- DPDP Act 2023 Statutory Consent-First Telemetry Controller (shared) -->
+  <script src="/dpdp-ga4.js"></script>
 </head>
 <body>
 
@@ -1848,13 +1850,13 @@ footer {
 <h3 id="commission-your-certified-rule-11ua-valuation-dossier">Commission Your Certified Rule 11UA Valuation Dossier</h3>
 <p><strong>Tailored Statutory Solutions for Your Specific Transaction & Assessment Exposure:</strong></p>
 <p><em> <strong>For Startup Founders & Corporate CFOs Raising Capital:</strong> Secure statutory <strong>Rule 11UA(2) DCF Valuation Reports</strong> signed by SEBI Registered Category-I Merchant Bankers, integrated with Companies Act Section 247 IBBI filings, 10% safe harbor compliance, and 90-day allotment coverage.</p>
-<p>👉 <strong><a href="/request-valuation"">>Commission SEBI Merchant Banker DCF Report (Sign In)</a></strong></p>
+<p>👉 <strong><a href="/request-valuation">>Commission SEBI Merchant Banker DCF Report (Sign In)</a></strong></p>
 <p></em> <strong>For Tax Litigators, CAs & Corporate Counsels:</strong> Defend pending <strong>Section 56(2)(viib) scrutiny notices (AY 2018-19 to AY 2024-25)</strong> and compute <strong>Section 50CA / 56(2)(x) Adjusted NAV baselines</strong> with comprehensive SRO circle rate verification and appellate paper-books before CIT(A) and ITAT.</p>
-<p>👉 <strong><a href="/request-valuation"">>Retain Tax Valuation Defense & Expert Witness Desk (Sign In)</a></strong></p>
+<p>👉 <strong><a href="/request-valuation">>Retain Tax Valuation Defense & Expert Witness Desk (Sign In)</a></strong></p>
 <ul>
 <li><strong>For Secondary Market Investors, Promoters & Family Offices:</strong> Structure unquoted share transfers, founder secondary exits, ESOP buybacks, and cross-border investor holdings with defensible NAV certifications satisfying both income tax and FEMA pricing norms.</li>
 </ul>
-<p>👉 <strong><a href="https://wa.me/918500880333?text=Hi%20ProValuer%2C%20I%20need%20a%20valuation%20consultation"">>Enquire About a Valuation Consultation (WhatsApp Advisory)</a></strong></p>
+<p>👉 <strong><a href="https://wa.me/918500880333?text=Hi%20ProValuer%2C%20I%20need%20a%20valuation%20consultation">>Enquire About a Valuation Consultation (WhatsApp Advisory)</a></strong></p>
 
       <!-- Authority Knowledge Cluster -->
       <section class="cluster-nav-card">
@@ -1950,5 +1952,22 @@ footer {
     </div>
   </footer>
 
+
+  <!-- DPDP Consent-Gated WhatsApp Lead Tracking -->
+  <script>
+    (function() {
+      function trackLeadWhatsApp(service) {
+        try {
+          if (typeof window.proValuerTrackEvent === 'function') {
+            window.proValuerTrackEvent('lead_whatsapp_click', { 'service_type': service });
+          }
+        } catch (_) {}
+      }
+      document.addEventListener('click', function(ev) {
+        var a = ev.target && ev.target.closest ? ev.target.closest('a[href^="https://wa.me/918500880333"]') : null;
+        if (a) { trackLeadWhatsApp('rule_11ua_guide'); }
+      });
+    })();
+  </script>
 </body>
 </html>

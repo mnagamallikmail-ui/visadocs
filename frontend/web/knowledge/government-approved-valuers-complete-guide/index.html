@@ -622,6 +622,8 @@ footer {
 }
 
   </style>
+  <!-- DPDP Act 2023 Statutory Consent-First Telemetry Controller (shared) -->
+  <script src="/dpdp-ga4.js"></script>
 </head>
 <body>
 
@@ -1544,11 +1546,11 @@ footer {
 <h3 id="commission-your-certified-government-approved-valuer-report">Commission Your Certified Government Approved Valuer Report</h3>
 <p><strong>Tailored Statutory Solutions for Your Specific Legal, Tax & Asset Requirements:</strong></p>
 <p></em> <strong>For Property Sellers, Inheritors & NRIs:</strong> Fix your unassailable <strong>FMV as on 01-April-2001</strong> baseline or resolve <strong>Section 50C circle rate disputes</strong> with robust DVO-proof Form O-1 dossiers.</p>
-<p>👉 <strong><a href="/request-valuation"">>Get Capital Gains FMV 2001 Appraisal (Sign In)</a></strong></p>
+<p>👉 <strong><a href="/request-valuation">>Get Capital Gains FMV 2001 Appraisal (Sign In)</a></strong></p>
 <p><em> <strong>For Legal Heirs, Executors & Family Litigators:</strong> Secure compliant testamentary schedules and Form O-1 valuations accepted across all <strong>High Court Testamentary Registries</strong> (Bombay, Delhi, Calcutta, Madras) for Probate and Letters of Administration without stamp duty delays.</p>
-<p>👉 <strong><a href="/request-valuation"">>Request High Court Probate Valuation (Sign In)</a></strong></p>
+<p>👉 <strong><a href="/request-valuation">>Request High Court Probate Valuation (Sign In)</a></strong></p>
 <p></em> <strong>For Chartered Accountants, Tax Counsels & Corporate CFOs:</strong> Partner with senior CCIT-registered valuers under Section 34AB for <strong>Section 142A/55A DVO defense</strong>, composite industrial appraisals, and appellate paper-books before CIT(A) and ITAT.</p>
-<p>👉 <strong><a href="https://wa.me/918500880333?text=Hi%20ProValuer%2C%20I%20need%20a%20valuation%20consultation"">>Enquire About Statutory Valuation (WhatsApp Advisory)</a></strong></p>
+<p>👉 <strong><a href="https://wa.me/918500880333?text=Hi%20ProValuer%2C%20I%20need%20a%20valuation%20consultation">>Enquire About Statutory Valuation (WhatsApp Advisory)</a></strong></p>
 
       <!-- Authority Knowledge Cluster -->
       <section class="cluster-nav-card">
@@ -1644,5 +1646,22 @@ footer {
     </div>
   </footer>
 
+
+  <!-- DPDP Consent-Gated WhatsApp Lead Tracking -->
+  <script>
+    (function() {
+      function trackLeadWhatsApp(service) {
+        try {
+          if (typeof window.proValuerTrackEvent === 'function') {
+            window.proValuerTrackEvent('lead_whatsapp_click', { 'service_type': service });
+          }
+        } catch (_) {}
+      }
+      document.addEventListener('click', function(ev) {
+        var a = ev.target && ev.target.closest ? ev.target.closest('a[href^="https://wa.me/918500880333"]') : null;
+        if (a) { trackLeadWhatsApp('government_approved_valuers_guide'); }
+      });
+    })();
+  </script>
 </body>
 </html>
