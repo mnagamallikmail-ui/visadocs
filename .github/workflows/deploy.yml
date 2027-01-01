@@ -212,8 +212,8 @@ jobs:
 
             echo "=== 5. POST-DEPLOYMENT HEALTH VERIFICATION ==="
             sleep 20
-            FE_CODE="$(curl -sS -o /dev/null -w '%{http_code}' https://provaluer.in/)"
-            BE_CODE="$(curl -sS -o /dev/null -w '%{http_code}' https://provaluer.in/api/v1/orders)"
+            FE_CODE="$(curl -sS -o /dev/null -w '%{http_code}' https://www.provaluer.in/)"
+            BE_CODE="$(curl -sS -o /dev/null -w '%{http_code}' https://www.provaluer.in/api/v1/orders)"
             echo "FRONTEND_HTTP=$FE_CODE BACKEND_API_UNAUTH=$BE_CODE"
             if [ "$FE_CODE" != "200" ]; then rollback; fi
             if [ "$BE_CODE" != "401" ] && [ "$BE_CODE" != "403" ]; then rollback; fi
