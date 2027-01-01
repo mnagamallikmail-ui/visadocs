@@ -30,9 +30,15 @@ User-agent: Google-Extended
 Allow: /
 Disallow: /login*
 Disallow: /register*
+Disallow: /client*
+Disallow: /pa*
+Disallow: /spa*
 Disallow: /admin*
 Disallow: /api*
+Disallow: /valuation*
+Disallow: /template*
 Disallow: /template-management*
+Disallow: /report*
 Disallow: /report-generation*
 
 User-agent: GPTBot
@@ -52,15 +58,63 @@ Disallow: /report-generation*
 
 User-agent: OAI-SearchBot
 Allow: /
+Disallow: /login*
+Disallow: /register*
+Disallow: /client*
+Disallow: /pa*
+Disallow: /spa*
+Disallow: /admin*
+Disallow: /api*
+Disallow: /valuation*
+Disallow: /template*
+Disallow: /template-management*
+Disallow: /report*
+Disallow: /report-generation*
 
 User-agent: PerplexityBot
 Allow: /
+Disallow: /login*
+Disallow: /register*
+Disallow: /client*
+Disallow: /pa*
+Disallow: /spa*
+Disallow: /admin*
+Disallow: /api*
+Disallow: /valuation*
+Disallow: /template*
+Disallow: /template-management*
+Disallow: /report*
+Disallow: /report-generation*
 
 User-agent: ClaudeBot
 Allow: /
+Disallow: /login*
+Disallow: /register*
+Disallow: /client*
+Disallow: /pa*
+Disallow: /spa*
+Disallow: /admin*
+Disallow: /api*
+Disallow: /valuation*
+Disallow: /template*
+Disallow: /template-management*
+Disallow: /report*
+Disallow: /report-generation*
 
 User-agent: Applebot-Extended
 Allow: /
+Disallow: /login*
+Disallow: /register*
+Disallow: /client*
+Disallow: /pa*
+Disallow: /spa*
+Disallow: /admin*
+Disallow: /api*
+Disallow: /valuation*
+Disallow: /template*
+Disallow: /template-management*
+Disallow: /report*
+Disallow: /report-generation*
 
 # Canonical XML Sitemaps
 Sitemap: https://www.provaluer.in/sitemap.xml

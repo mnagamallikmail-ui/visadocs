@@ -300,7 +300,7 @@ class _GovernmentApprovedValuersScreenState extends State<GovernmentApprovedValu
                         const SizedBox(width: 22),
                         _buildNavText(
                           'Plant & Machinery',
-                          () => context.go('/services/plant-machinery-technical-valuation'),
+                          () => context.go('/services/plant-and-machinery-valuation'),
                         ),
                         const SizedBox(width: 30),
                       ],
@@ -2176,7 +2176,7 @@ class _GovernmentApprovedValuersScreenState extends State<GovernmentApprovedValu
                             _buildFooterLink('Share & Equity Valuation', () => context.go('/services/share-valuation')),
                             _buildFooterLink('Bank Collateral Valuation', () => context.go('/services/bank-collateral-valuation')),
                             _buildFooterLink('NCLT & IBC Valuation', () => context.go('/services/nclt-ibc-valuation')),
-                            _buildFooterLink('Plant & Machinery Valuation', () => context.go('/services/plant-machinery-technical-valuation')),
+                            _buildFooterLink('Plant & Machinery Valuation', () => context.go('/services/plant-and-machinery-valuation')),
                           ],
                         ),
                       ),

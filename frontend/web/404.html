@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="/">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Page Not Found (404) | Pro Valuer</title>
+  <meta name="robots" content="noindex, follow">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <style>
+    :root {
+      --primary: #0F172A;
+      --accent: #0D695A;
+      --accent-hover: #084C41;
+      --bg: #F8FAFC;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--primary);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      max-width: 560px;
+      width: 100%;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 40px 32px;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+    .code {
+      font-size: 56px;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1;
+      margin-bottom: 12px;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    p {
+      font-size: 15px;
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+    .btn {
+      display: inline-block;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.15s ease;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary {
+      background: #F1F5F9;
+      color: var(--primary);
+    }
+    .btn-secondary:hover { background: #E2E8F0; }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      justify-content: center;
+      font-size: 13px;
+    }
+    .links a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .links a:hover { text-decoration: underline; }
+    .brand {
+      margin-top: 24px;
+      font-size: 12px;
+      color: #64748B;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="code">404</div>
+    <h1>Page not found</h1>
+    <p>The page you requested does not exist or may have moved. Please return to the homepage or visit one of our valuation services below.</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/">Go to Homepage</a>
+      <a class="btn btn-secondary" href="/government-approved-valuers/">Government Approved Valuers</a>
+    </div>
+    <nav class="links" aria-label="Key pages">
+      <a href="/services/property-valuation/">Property Valuation</a>
+      <a href="/services/bank-collateral-valuation/">Bank Collateral</a>
+      <a href="/services/nclt-ibc-valuation/">NCLT &amp; IBC</a>
+      <a href="/services/share-valuation/">Share Valuation</a>
+      <a href="/services/plant-and-machinery-valuation/">Plant &amp; Machinery</a>
+    </nav>
+    <div class="brand">Pro Valuer &middot; Pro Valuer OPC Pvt Ltd</div>
+  </main>
+</body>
+</html>
+

@@ -5,7 +5,7 @@
 ## Practice Areas & Core Capabilities
 
 ### 1. Statutory & Government Practice — Government Approved Valuers
-- **Canonical Authority Page:** https://www.provaluer.in/government-approved-valuers
+- **Canonical Authority Page:** https://www.provaluer.in/government-approved-valuers/
 - **Focus:** Government Approved Valuation, Property Valuation Expert Services, Wealth Tax Act Sec 34AB Appraisals, Income Tax Sec 50C/55A Defense, Visa Financial Solvency, Court & Matrimonial Valuations.
 - **Client Base:** Property Owners, Taxpayers, Chartered Accountants, Legal Advocates, Family Offices, NRIs, and Visa Applicants.
 - **Statutory Mandates:** Wealth Tax Act 1957 (Section 34AB), Income Tax Act 1961 (Sections 50C, 54, 55A, 56(2)(x)), Indian Evidence Act 1872 (Section 45), Family Courts Act 1984, Indian Succession Act 1925.
@@ -13,7 +13,7 @@
 - **Regional Footprint:** Hyderabad, Secunderabad, Telangana (HMDA, GHMC, Dharani, IGRS), Andhra Pradesh, and Nationwide coverage with 24-48 hours turnaround for standard appraisals.
 
 ### 2. Core Real Estate Practice — Property Valuation Services
-- **Canonical Service Page:** https://www.provaluer.in/services/property-valuation
+- **Canonical Service Page:** https://www.provaluer.in/services/property-valuation/
 - **Focus:** Residential, Commercial, Industrial, and Agricultural Property Valuation Reports, Fair Market Value (FMV) Certificates, Capital Gains Tax Defense (Sec 50C & 55A), Bank Mortgage Collateral Appraisals, Probate & Family Settlement Valuations.
 - **Client Base:** Property Owners, Buyers, Sellers, NRIs, Chartered Accountants, Tax Advocates, Commercial Banks, Family Offices, and Corporate Enterprises.
 - **Asset Classes:** Residential Apartments & Condominiums (UDS model), Independent Freehold Bungalows, Luxury Gated Villas, Commercial Office Towers, High-Street Retail Showrooms, Logistics Warehouses, Industrial Plants, Vacant Plotted Land, and Agricultural Acreage.
@@ -22,7 +22,7 @@
 - **Regional Footprint:** Hyderabad Metropolitan Region (HMDA Master Plan 2031, GHMC building bylaws), Telangana Revenue Districts (Dharani portal integration, NALA conversion audits), Andhra Pradesh, and Nationwide coverage with 24-48 hours turnaround for standard appraisals.
 
 ### 3. Consular Practice — Visa & Immigration Property Valuation
-- **Canonical Service Page:** https://www.provaluer.in/services/visa-and-immigration-valuations
+- **Canonical Service Page:** https://www.provaluer.in/services/visa-and-immigration-valuations/
 - **Focus:** Consular Property Valuation Reports, Visa Net Worth Certificates, Financial Solvency Affidavits, Genuine Student (GS) Financial Backing, Lawful Source of Funds (SOF) Appraisals.
 - **Client Base:** Visa Applicants, Overseas Students, Immigration Lawyers, NRIs, EB-5 Investors, and Sponsoring Family Offices.
 - **Destinations Covered:** United States (USCIS F-1, B-1/B-2, EB-5, I-20 proof of funds), Canada (IRCC Study Permit, Express Entry FSW, PNP net worth audits), United Kingdom (UKVI CAS financial maintenance & Appendix FM accommodation), Australia (DHA Subclass 500 Genuine Student & Subclass 188 BIIP), European Schengen Area (National Type-D & Golden Visas).
@@ -31,7 +31,7 @@
 - **Quality & Security:** 100% on-site physical inspection with embedded GPS coordinates & timestamps, tamper-evident digital QR code verification, 24-48 hours emergency express turnaround across Hyderabad, Telangana, and South India.
 
 ### 4. Matrimonial & Family Law Practice — Divorce & Asset Division
-- **Canonical Service Page:** https://www.provaluer.in/services/divorce-matrimonial-valuation
+- **Canonical Service Page:** https://www.provaluer.in/services/divorce-matrimonial-valuation/
 - **Focus:** Court-Admissible Matrimonial Property Valuation, Spousal Buyout Calculations, Forensic Asset Tracing, Net Equity Formulations, Permanent Alimony & Maintenance Appraisals.
 - **Client Base:** Family Court Litigants, Divorce Advocates, Accredited Mediators, High-Net-Worth Individuals (HNIs), and NRI Spouses.
 - **Statutory Mandates:** Family Courts Act 1984, Indian Evidence Act 1872 (Section 45 Expert Testimony), Hindu Marriage Act 1955 (Sections 25 & 27), Special Marriage Act 1954 (Section 37), Code of Civil Procedure 1908 (Order XXVI Rule 9), Supreme Court Mandate (*Rajnesh v. Neha* (2021) 2 SCC 324 Affidavit of Assets & Liabilities compliance).
@@ -40,7 +40,7 @@
 - **Regional Jurisdictions:** Hyderabad Family Court (City Civil Court Complex, Purani Haveli), Secunderabad, Ranga Reddy District Family Courts (L.B. Nagar, Kukatpally), and Pan-India Family Courts with strict professional confidentiality protocols.
 
 ### 5. Testamentary & Succession Practice — Probate, Inheritance & Estate Valuation
-- **Canonical Service Page:** https://www.provaluer.in/services/probate-inheritance-valuation
+- **Canonical Service Page:** https://www.provaluer.in/services/probate-inheritance-valuation/
 - **Focus:** High Court Probate Schedule of Assets, Letters of Administration Appraisals, Succession Certificate Movable Valuations, Family Partition Deed Owelty Parity, and Section 45 Indian Evidence Act Expert Testimony.
 - **Client Base:** Testamentary Executors, Class-I Legal Heirs, Beneficiaries, High Court Advocates, Family Offices, and NRI Heirs.
 - **Statutory Mandates:** Indian Succession Act 1925 (Sections 213, 222, 276, 278, 370–390), Hindu Succession Act 1956 (Section 6 Coparcenary Devolution), Indian Evidence Act 1872 (Section 45), State Court Fees Acts (Ad Valorem fee calculation), CPC Order XXVI Rule 9 (Local Commission), Income Tax Act 1961 (Sections 49(1) & 55A Stepped-Up Basis).
@@ -49,7 +49,7 @@
 - **Regional Jurisdictions:** Telangana High Court (Original Side Rules), City Civil Court Complex (Purani Haveli), Rangareddy District Courts (L.B. Nagar), Medchal-Malkajgiri, and Pan-India High Courts.
 
 ### 6. Banking Practice — Collateral & Security Valuation
-- **Canonical Service Page:** https://www.provaluer.in/services/bank-collateral-valuation
+- **Canonical Service Page:** https://www.provaluer.in/services/bank-collateral-valuation/
 - **Focus:** Bank Collateral Valuation, Mortgage Security Due Diligence, Lenders' Independent Engineer (LIE) Services.
 - **Client Base:** Nationalized PSU Banks (SBI, PNB, Canara Bank, BoB), Private Scheduled Commercial Banks (HDFC, ICICI, Axis), Foreign Banks, and Tier-1 NBFCs.
 - **Statutory Mandates:** Companies Act 2013 (Section 247), Wealth Tax Act 1957 (Section 34AB), RBI Master Directions on Secured Lending, SARFAESI Act 2002 Reserve Price determinations.
@@ -58,7 +58,7 @@
 - **Regional Footprint:** Deep operational presence in Hyderabad, Telangana (HMDA, GHMC, TSIIC industrial corridors), Andhra Pradesh, and South India with guaranteed 3-5 business days turnaround time.
 
 ### 7. Corporate Practice — Equity & Financial Assets
-- **Canonical Service Page:** https://www.provaluer.in/services/share-valuation
+- **Canonical Service Page:** https://www.provaluer.in/services/share-valuation/
 - **Focus:** Unlisted Share Valuation, Startup Equity Pricing, Rule 11UA Fair Market Value Certification, FEMA Cross-Border Pricing, Complex Hybrid Instrument Modeling (CCPS, CCDs, Warrants), and M&A Swap Ratios.
 - **Client Base:** High-growth VC/PE-backed Startups, Angel Investors, Family Offices, Listed/Unlisted Indian Corporates, MNC Subsidiaries, and Tech Founders.
 - **Statutory Mandates:** Companies Act 2013 (Section 247, 42, 62, 54, 68), Income Tax Act 1961 (Section 56(2)(viib) "Angel Tax", Rule 11UA(1)(c)/(2), Section 50CA, Section 56(2)(x)), FEMA Non-Debt Instruments (NDI) Rules 2019 (FDI entry pricing floor & ODI transfer ceiling), and Ind AS 113 Fair Value Measurement.
@@ -66,7 +66,7 @@
 - **Regional Hub:** Hyderabad Innovation Corridor (T-Hub 2.0, HITEC City, Genome Valley biotech cluster, Financial District) with filing representation before ROC Hyderabad and NCLT Hyderabad Bench.
 
 ### 8. Regulatory Practice — NCLT & Insolvency
-- **Canonical Service Page:** https://www.provaluer.in/services/nclt-ibc-valuation
+- **Canonical Service Page:** https://www.provaluer.in/services/nclt-ibc-valuation/
 - **Focus:** CIRP Statutory Fair Value & Liquidation Value Appraisals, Regulation 27 Valuer Appointments, Section 30(2)(b) Distribution Floor Benchmarking, Forensic PUFE Economic Valuations.
 - **Client Base:** Insolvency Professionals (IPs), Interim Resolution Professionals (IRPs), Resolution Professionals (RPs), Liquidators, and Committee of Creditors (CoC).
 - **Statutory Mandates:** Insolvency and Bankruptcy Code 2016 (IBC), Regulation 27 & 35 of IBBI (CIRP) Regulations 2016, Companies Act 2013 (Section 247), IBBI (Liquidation Process) Regulations 2016.
@@ -75,47 +75,48 @@
 - **Regional Jurisdictions:** NCLT Hyderabad Bench, NCLT Bengaluru, NCLT Chennai, NCLT Amaravati, and Pan-India Benches with 30-45 day delivery SLA.
 
 ### 9. Technical & Engineering Practice — Plant & Machinery Valuation
-- **Canonical Service Page:** https://www.provaluer.in/services/plant-and-machinery-valuation
+- **Canonical Service Page:** https://www.provaluer.in/services/plant-and-machinery-valuation/
 - **Focus:** Industrial Plant & Machinery Valuation, Depreciated Replacement Cost (DRC), Modern Equivalent Asset (MEA), Remaining Useful Life (RUL), IBC Section 247 Liquidation Appraisals, Bank Asset Inspections.
 - **Client Base:** Manufacturing Plants, EPC Contractors, Industrialists, Insolvency Professionals, Commercial Banks.
 
 ### 10. Regulatory & Customs Engineering — Chartered Engineer Certificate
-- **Canonical Service Page:** https://www.provaluer.in/chartered-engineer-certificate
+- **Canonical Service Page:** https://www.provaluer.in/chartered-engineer-certificate/
 - **Focus:** Chartered Engineer (CE) Inspection Certification, Customs SVB Used Machinery Clearance, Visa Student Solvency & Asset Valuation, DGFT EPCG / Advance Authorization, Machinery Life Expectancy & Residual Value Certification.
 - **Client Base:** Importers, Exporters, International Students, Industrialists, EPC Contractors.
 
 ### 11. Regional Real Estate Hub — Property Valuation Hyderabad
-- **Canonical Service Page:** https://www.provaluer.in/property-valuation-hyderabad
+- **Canonical Service Page:** https://www.provaluer.in/property-valuation-hyderabad/
 - **Focus:** Hyper-local Hyderabad & Secunderabad property valuations, Flat & Apartment valuation (UDS method), Freehold House & Villa appraisals, Commercial Property valuation, Capital Gains Sec 50C/55A, Visa & Bank Loan valuation.
 - **Micro-Markets:** Gachibowli, Financial District, Kokapet, Madhapur, Hitech City, Jubilee Hills, Banjara Hills, Kondapur, Kukatpally, Begumpet, Secunderabad.
 
 ### 12. Authority Cluster V1 — Cornerstone Statutory Knowledge Treatises
 
 1. **Government Approved Valuers Complete Guide**
-   - Canonical URL: https://www.provaluer.in/knowledge/government-approved-valuers-complete-guide
+   - Canonical URL: https://www.provaluer.in/knowledge/government-approved-valuers-complete-guide/
    - Focus: Section 34AB Wealth Tax Act registration, Section 247 Companies Act IBBI mandates, capital gains tax defense, visa financial solvency, probate and family court evidentiary appraisals under Section 45 Indian Evidence Act.
 
 2. **Rule 11UA Complete Guide**
-   - Canonical URL: https://www.provaluer.in/knowledge/rule-11ua-complete-guide
+   - Canonical URL: https://www.provaluer.in/knowledge/rule-11ua-complete-guide/
    - Focus: Fair market value of unquoted equity shares, Net Asset Value (NAV) balance sheet formula, Discounted Cash Flow (DCF) modified CAPM modeling, SEBI Merchant Banker certifications, Section 56(2)(x) deemed gift tax, and Section 50CA secondary transfers.
 
 3. **Property Valuation Methods Complete Guide**
-   - Canonical URL: https://www.provaluer.in/knowledge/property-valuation-methods-complete-guide
+   - Canonical URL: https://www.provaluer.in/knowledge/property-valuation-methods-complete-guide/
    - Focus: Real estate appraisal methodologies in India: Sales Comparison, Income Capitalization, Depreciated Replacement Cost (DRC), Land & Building Method, Section 50C circle rate rebuttals, and Section 55A FMV as of April 1, 2001.
 
 4. **Plant and Machinery Valuation Complete Guide**
-   - Canonical URL: https://www.provaluer.in/knowledge/plant-and-machinery-valuation-complete-guide
+   - Canonical URL: https://www.provaluer.in/knowledge/plant-and-machinery-valuation-complete-guide/
    - Focus: Industrial asset valuation methodologies: Cost, Market, and Income approaches, PPA under Ind AS 103, IBC Regulation 35 liquidation and fair value, CPWD depreciation indices, and remaining useful life schedules.
 
 5. **Angel Tax Complete Guide**
-   - Canonical URL: https://www.provaluer.in/knowledge/angel-tax-complete-guide
+   - Canonical URL: https://www.provaluer.in/knowledge/angel-tax-complete-guide/
    - Focus: Section 56(2)(viib) statutory architecture, Rule 11UA DCF models certified exclusively by SEBI Merchant Bankers, Notification 81/2023 non-resident methods, 10% safe harbor band, Finance Act 2024 prospective abolition, and NeFAC legacy audit defense.
 
 6. **Visa and Immigration Valuation Complete Guide**
-   - Canonical URL: https://www.provaluer.in/knowledge/visa-and-immigration-valuation-complete-guide
+   - Canonical URL: https://www.provaluer.in/knowledge/visa-and-immigration-valuation-complete-guide/
    - Focus: Foreign embassy financial solvency documentation, consular property valuation reports, CA liquid net worth certificates, US, UK, Canada, Australia, and European Schengen visa compliance protocols.
 
 ## Institutional Contact Information
+- **Legal Entity:** Pro Valuer OPC Pvt Ltd
 - **Canonical Website:** https://www.provaluer.in/
 - **Direct Telephone:** +91 85008 80333
 - **WhatsApp Advisory:** +91 85008 80333

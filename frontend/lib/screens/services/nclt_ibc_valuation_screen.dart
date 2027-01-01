@@ -280,7 +280,7 @@ class _NcltIbcValuationScreenState extends State<NcltIbcValuationScreen> {
                         const SizedBox(width: 24),
                         _buildNavText('NCLT & IBC', () => context.go('/services/nclt-ibc-valuation'), isActive: true),
                         const SizedBox(width: 24),
-                        _buildNavText('Plant & Machinery', () => context.go('/services/plant-machinery-technical-valuation')),
+                        _buildNavText('Plant & Machinery', () => context.go('/services/plant-and-machinery-valuation')),
                         const SizedBox(width: 32),
                       ],
 
@@ -2147,7 +2147,7 @@ class _NcltIbcValuationScreenState extends State<NcltIbcValuationScreen> {
                             const SizedBox(height: 12),
                             _buildFooterLink('Bank Collateral Valuation', () => context.go('/services/bank-collateral-valuation')),
                             _buildFooterLink('NCLT & IBC Valuation', () => context.go('/services/nclt-ibc-valuation')),
-                            _buildFooterLink('Plant & Machinery Valuation', () => context.go('/services/plant-machinery-technical-valuation')),
+                            _buildFooterLink('Plant & Machinery Valuation', () => context.go('/services/plant-and-machinery-valuation')),
                           ],
                         ),
                       ),

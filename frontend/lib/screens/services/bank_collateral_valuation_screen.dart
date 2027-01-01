@@ -284,7 +284,7 @@ class _BankCollateralValuationScreenState extends State<BankCollateralValuationS
                         const SizedBox(width: 24),
                         _buildNavText(
                           'Plant & Machinery',
-                          () => context.go('/services/plant-machinery-technical-valuation'),
+                          () => context.go('/services/plant-and-machinery-valuation'),
                         ),
                         const SizedBox(width: 24),
                         _buildNavText(
@@ -760,7 +760,7 @@ class _BankCollateralValuationScreenState extends State<BankCollateralValuationS
           ),
           // Internal Link to Plant & Machinery Service Page
           GestureDetector(
-            onTap: () => context.go('/services/plant-machinery-technical-valuation'),
+            onTap: () => context.go('/services/plant-and-machinery-valuation'),
             child: Text(
               'Plant & Machinery Technical Certification Practice →',
               style: GoogleFonts.montserrat(
@@ -1445,7 +1445,7 @@ class _BankCollateralValuationScreenState extends State<BankCollateralValuationS
                       const SizedBox(height: 10),
                       _buildFooterLink('Home', () => context.go('/')),
                       _buildFooterLink('Bank Collateral Valuation', () => context.go('/services/bank-collateral-valuation')),
-                      _buildFooterLink('Plant & Machinery Appraisals', () => context.go('/services/plant-machinery-technical-valuation')),
+                      _buildFooterLink('Plant & Machinery Appraisals', () => context.go('/services/plant-and-machinery-valuation')),
                       _buildFooterLink('NCLT & IBC Valuations', () => context.go('/services/nclt-ibc-valuation')),
                     ],
                   ),
