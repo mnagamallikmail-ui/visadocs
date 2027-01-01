@@ -62,8 +62,13 @@ services:
       DPDP_ENCRYPTION_KEY: ${DPDP_ENCRYPTION_KEY:?Mandatory AES-256 master key required}
       GA4_MEASUREMENT_ID: ${GA4_MEASUREMENT_ID:-G-94DDGM6XDW}
       MFA_ENFORCEMENT_ENABLED: ${MFA_ENFORCEMENT_ENABLED:-false}
+      SEO_GSC_GA4_KEY_PATH: ${SEO_GSC_GA4_KEY_PATH:-/run/secrets/seo-sa.json}
+      SEO_BING_API_KEY: ${SEO_BING_API_KEY:-}
+      SEO_GA4_PROPERTY_ID: ${SEO_GA4_PROPERTY_ID:-556477452}
+      SEO_CACHE_TTL_MINUTES: ${SEO_CACHE_TTL_MINUTES:-45}
     volumes:
       - lead_storage:/app/storage
+      - /root/secrets/seo-sa.json:/run/secrets/seo-sa.json:ro
     networks:
       - app-network
 

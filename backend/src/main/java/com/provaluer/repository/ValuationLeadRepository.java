@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,4 +35,6 @@ public interface ValuationLeadRepository extends JpaRepository<ValuationLead, Lo
 
     @Query("SELECT COUNT(l) FROM ValuationLead l WHERE l.intentLevel IN ('HIGH', 'CRITICAL')")
     long countUrgentLeads();
+
+    long countByCreatedAtBetween(LocalDateTime start, LocalDateTime end);
 }

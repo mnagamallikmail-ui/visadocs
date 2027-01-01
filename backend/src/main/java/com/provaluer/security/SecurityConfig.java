@@ -103,6 +103,7 @@ public class SecurityConfig {
                             "/api/v1/privacy/guardian-consent",
                             "/api/v1/privacy/policies/**").permitAll()
                     .requestMatchers("/api/v1/privacy/**").authenticated()
+                    .requestMatchers("/api/v1/superadmin/seo-analytics/**").hasRole("SUPER_ADMIN")
                     .anyRequest().authenticated()
             );
 

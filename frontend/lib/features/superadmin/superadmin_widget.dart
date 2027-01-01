@@ -10,6 +10,7 @@ import '../../services/api_service.dart';
 import '../valuation_portal/valuation_portal_widget.dart';
 import 'admin_sections.dart';
 import 'admin_website_analytics_section.dart';
+import 'seo_lead_analytics_section.dart';
 import 'admin_leads_crm_section.dart';
 import '../quotations/admin_release_queue_section.dart';
 import '../privacy/privacy_governance_dashboard.dart';
@@ -656,6 +657,7 @@ class _SuperAdminWidgetState extends State<SuperAdminWidget> {
     {'key': 'overview', 'label': 'Overview', 'icon': Icons.dashboard_outlined},
     {'key': 'leads_crm', 'label': 'Leads CRM', 'icon': Icons.leaderboard_rounded},
     {'key': 'website_analytics', 'label': 'Website Analytics', 'icon': Icons.analytics_outlined},
+    {'key': 'seo_lead_analytics', 'label': 'SEO & Lead Analytics', 'icon': Icons.query_stats_rounded},
     {'key': 'valuation_portal', 'label': 'Valuation Portal', 'icon': Icons.swap_horiz_outlined},
     {'key': 'users', 'label': 'User Management', 'icon': Icons.manage_accounts_outlined},
     {'key': 'queue', 'label': 'Queue Management', 'icon': Icons.queue_play_next_outlined},
@@ -994,6 +996,8 @@ class _SuperAdminWidgetState extends State<SuperAdminWidget> {
         return const AdminLeadsCrmSection();
       case 'website_analytics':
         return const AdminWebsiteAnalyticsSection();
+      case 'seo_lead_analytics':
+        return const SeoLeadAnalyticsSection();
       case 'users':
         return _buildUserManagement();
       case 'queue':
