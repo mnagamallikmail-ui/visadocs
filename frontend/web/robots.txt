@@ -1,5 +1,5 @@
 # ==============================================================================
-# ProValuer Commercial (www.provaluer.in) - Robots Configuration
+# Pro Valuer (www.provaluer.in) - Robots Configuration
 # ==============================================================================
 
 User-agent: *
