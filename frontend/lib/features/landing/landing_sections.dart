@@ -593,7 +593,7 @@ class _HeroSectionState extends State<HeroSection> {
 
     // Fluid hero sizing without rigid minimum clamps that force scrolling
     final double? targetMinH = isDesktop
-        ? (screenH >= 900 ? (screenH * 0.80).clamp(560.0, 720.0) : (screenH * 0.78).clamp(500.0, 640.0))
+        ? (screenH * 0.72).clamp(480.0, 680.0)
         : null;
 
     return Container(
@@ -605,8 +605,8 @@ class _HeroSectionState extends State<HeroSection> {
         padding: EdgeInsets.only(
           left: isDesktop ? (isCompactDesktop ? 40 : 60) : (screenW < 360 ? 14 : (screenW < 400 ? 18 : 24)),
           right: isDesktop ? (isCompactDesktop ? 40 : 60) : (screenW < 360 ? 14 : (screenW < 400 ? 18 : 24)),
-          top: isDesktop ? (isCompactDesktop ? 96 : 112) : 92,
-          bottom: isDesktop ? (isCompactDesktop ? 44 : 56) : 36,
+          top: isDesktop ? (isCompactDesktop ? 84 : 92) : 88,
+          bottom: isDesktop ? (isCompactDesktop ? 24 : 32) : 32,
         ),
         child: Center(
           child: ConstrainedBox(
@@ -661,24 +661,24 @@ class _HeroSectionState extends State<HeroSection> {
   Widget _buildLeftHeroContent(double screenW, double screenH, bool isDesktop, bool isTablet, bool isCompactDesktop) {
     // Editorial serif typography scaling with generous breathing room
     final double headlineSize = isDesktop
-        ? (isCompactDesktop ? (screenW * 0.032).clamp(38.0, 46.0) : (screenW * 0.036).clamp(44.0, 56.0))
-        : (isTablet ? 40.0 : 32.0);
+        ? (isCompactDesktop ? (screenW * 0.030).clamp(36.0, 44.0) : (screenW * 0.033).clamp(42.0, 50.0))
+        : (isTablet ? 38.0 : 31.0);
 
     final double keywordSize = isDesktop
-        ? (isCompactDesktop ? (screenW * 0.032).clamp(34.0, 44.0) : (screenW * 0.036).clamp(40.0, 52.0))
-        : (isTablet ? 34.0 : 28.0);
+        ? (isCompactDesktop ? (screenW * 0.029).clamp(30.0, 39.0) : (screenW * 0.031).clamp(38.0, 46.0))
+        : (isTablet ? 32.0 : 27.0);
 
     final double bodySize = isCompactDesktop
-        ? 14.5
-        : (isDesktop ? 15.5 : 14.0);
+        ? 14.0
+        : (isDesktop ? 15.0 : 14.0);
 
-    // Executive Editorial Vertical Rhythm
-    const double gapEyebrowToHeadline = 20.0;
-    const double gapHeadlineToFor = 12.0;
-    const double gapForToKeyword = 6.0;
-    const double gapKeywordToDesc = 20.0;
-    const double gapBodyToBadges = 20.0;
-    const double gapBadgesToCta = 26.0;
+    // Executive Editorial Vertical Rhythm (responsive so hero + CTAs + proof fit comfortably)
+    final double gapEyebrowToHeadline = isCompactDesktop ? 12.0 : 16.0;
+    final double gapHeadlineToFor = isCompactDesktop ? 6.0 : 8.0;
+    const double gapForToKeyword = 4.0;
+    final double gapKeywordToDesc = isCompactDesktop ? 12.0 : 16.0;
+    final double gapBodyToBadges = isCompactDesktop ? 12.0 : 16.0;
+    final double gapBadgesToCta = isCompactDesktop ? 16.0 : 20.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -712,7 +712,7 @@ class _HeroSectionState extends State<HeroSection> {
         ),
 
         // [20px spacing]
-        const SizedBox(height: gapEyebrowToHeadline),
+        SizedBox(height: gapEyebrowToHeadline),
 
         // 2. Main Headline — Editorial Serif (Newsreader, tight leading 1.08, Deep Obsidian Navy)
         Text(
@@ -729,7 +729,7 @@ class _HeroSectionState extends State<HeroSection> {
         ),
 
         // [12px spacing]
-        const SizedBox(height: gapHeadlineToFor),
+        SizedBox(height: gapHeadlineToFor),
 
         // 3. For
         Text(
@@ -753,7 +753,7 @@ class _HeroSectionState extends State<HeroSection> {
         ),
 
         // [20px spacing]
-        const SizedBox(height: gapKeywordToDesc),
+        SizedBox(height: gapKeywordToDesc),
 
         // 5. Supporting Paragraph
         ConstrainedBox(
@@ -772,7 +772,7 @@ class _HeroSectionState extends State<HeroSection> {
                   height: 1.65,
                 ),
               ),
-              const SizedBox(height: gapBodyToBadges),
+              SizedBox(height: gapBodyToBadges),
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
@@ -789,7 +789,7 @@ class _HeroSectionState extends State<HeroSection> {
         ),
 
         // [20px spacing]
-        const SizedBox(height: gapBadgesToCta),
+        SizedBox(height: gapBadgesToCta),
 
         // 6. CTA Buttons (Equal 48px height, side-by-side on >=1100px desktop, stacked on <1100px tablet/mobile)
         if (screenW >= LandingTheme.desktopBreakpoint)
@@ -814,11 +814,11 @@ class _HeroSectionState extends State<HeroSection> {
           ),
 
         // Bottom Trust Metrics Bar (separated by thin 1px #EAE6DC divider)
-        const SizedBox(height: 24),
+        SizedBox(height: isCompactDesktop ? 16 : 20),
         HeroMicroProofStrip(isCompact: isCompactDesktop),
 
         // Small Antique Gold Checkmarks below metrics
-        const SizedBox(height: 12),
+        SizedBox(height: isCompactDesktop ? 8 : 10),
         MicroReassuranceStrip(isCompact: isCompactDesktop),
       ],
     );
@@ -1105,65 +1105,101 @@ class _AppleAnimatedKeywordState extends State<_AppleAnimatedKeyword>
     super.dispose();
   }
 
+  double _measureMaxKeywordHeight({
+    required double maxWidth,
+    required TextStyle style,
+    required TextScaler textScaler,
+    required TextDirection textDirection,
+  }) {
+    final double effectiveWidth = maxWidth.isFinite && maxWidth > 0 ? maxWidth : 600.0;
+    double maxHeight = 0.0;
+    for (final keyword in widget.keywords) {
+      final painter = TextPainter(
+        text: TextSpan(text: keyword, style: style),
+        textDirection: textDirection,
+        textScaler: textScaler,
+      )..layout(maxWidth: effectiveWidth);
+      if (painter.height > maxHeight) {
+        maxHeight = painter.height;
+      }
+      painter.dispose();
+    }
+    // Small vertical buffer prevents descenders or blur tails from touching neighboring rows.
+    return maxHeight + 6.0;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: widget.fontSize * 1.35,
-      child: AnimatedBuilder(
-        animation: _animController,
-        builder: (context, child) {
-          final double progress = _animController.value;
-          final bool isAnimating = _animController.isAnimating;
+    final TextStyle baseStyle = GoogleFonts.newsreader(
+      fontSize: widget.fontSize,
+      fontWeight: FontWeight.w500,
+      color: LandingTheme.antiqueGold,
+      letterSpacing: -0.7,
+      height: 1.12,
+    );
+    final TextScaler textScaler = MediaQuery.textScalerOf(context);
+    final TextDirection textDirection = Directionality.of(context);
 
-          if (!isAnimating || progress == 0.0 || progress == 1.0) {
-            // Calm, settled resting state without intermediate GPU filter pass
-            return Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                widget.keywords[_currentIndex],
-                style: GoogleFonts.newsreader(
-                  fontSize: widget.fontSize,
-                  fontWeight: FontWeight.w500,
-                  color: LandingTheme.antiqueGold,
-                  letterSpacing: -0.7,
-                  height: 1.08,
-                ),
-              ),
-            );
-          }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double reservedHeight = _measureMaxKeywordHeight(
+          maxWidth: constraints.maxWidth,
+          style: baseStyle,
+          textScaler: textScaler,
+          textDirection: textDirection,
+        );
 
-          // ── Outgoing word: blur out, move upward, fade gently ─────────────
-          // Active during first 45% of transition
-          final double outProgress = (progress / 0.45).clamp(0.0, 1.0);
-          final double outCurve = Curves.easeInQuad.transform(outProgress);
-          final double outOpacity = (1.0 - outCurve).clamp(0.0, 1.0);
-          final double outBlur = (2.5 * outCurve).clamp(0.0, 2.5);
-          final double outTranslateY = -20.0 * outCurve;
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: reservedHeight,
+            minWidth: constraints.maxWidth.isFinite ? constraints.maxWidth : 0,
+          ),
+          child: AnimatedBuilder(
+            animation: _animController,
+            builder: (context, child) {
+              final double progress = _animController.value;
+              final bool isAnimating = _animController.isAnimating;
 
-          // ── Incoming word: rise from below, sharpen, platinum reflection sweep ──
-          // Active from 30% through 100%
-          final double inProgress = ((progress - 0.30) / 0.70).clamp(0.0, 1.0);
-          final double inCurve = Curves.easeOutCubic.transform(inProgress);
-          final double inOpacity = inCurve;
-          final double inBlur = (2.5 * (1.0 - inCurve)).clamp(0.0, 2.5);
-          final double inTranslateY = 24.0 * (1.0 - inCurve);
+              if (!isAnimating || progress == 0.0 || progress == 1.0) {
+                // Calm, settled resting state without intermediate GPU filter pass
+                return Align(
+                  alignment: Alignment.topLeft,
+                  child: Text(
+                    widget.keywords[_currentIndex],
+                    softWrap: true,
+                    style: baseStyle,
+                  ),
+                );
+              }
 
-          // Platinum Reflection sweep across incoming word:
-          // Colors: #CBD5E1, #F8FAFC, #CBD5E1. Very subtle, very elegant, very premium.
-          final double sweepCenter = -0.4 + (inCurve * 1.8);
+              // ── Outgoing word: blur out, move upward, fade gently ─────────────
+              // Active during first 45% of transition
+              final double outProgress = (progress / 0.45).clamp(0.0, 1.0);
+              final double outCurve = Curves.easeInQuad.transform(outProgress);
+              final double outOpacity = (1.0 - outCurve).clamp(0.0, 1.0);
+              final double outBlur = (2.5 * outCurve).clamp(0.0, 2.5);
+              final double outTranslateY = -14.0 * outCurve;
 
-          return Stack(
-            alignment: Alignment.centerLeft,
-            children: [
-              // Outgoing word
-              if (outOpacity > 0.01)
-                Transform.translate(
-                  offset: Offset(0, outTranslateY),
-                  child: Opacity(
-                    opacity: outOpacity,
-                    child: ClipRect(
-                      clipBehavior: Clip.antiAlias,
-                      child: IntrinsicWidth(
+              // ── Incoming word: rise from below, sharpen, gold shimmer sweep ───
+              // Active from 30% through 100%
+              final double inProgress = ((progress - 0.30) / 0.70).clamp(0.0, 1.0);
+              final double inCurve = Curves.easeOutCubic.transform(inProgress);
+              final double inOpacity = inCurve;
+              final double inBlur = (2.5 * (1.0 - inCurve)).clamp(0.0, 2.5);
+              final double inTranslateY = 16.0 * (1.0 - inCurve);
+
+              final double sweepCenter = -0.4 + (inCurve * 1.8);
+
+              return Stack(
+                alignment: Alignment.topLeft,
+                clipBehavior: Clip.none,
+                children: [
+                  // Outgoing word (no tight ClipRect so wrapped lines never clip)
+                  if (outOpacity > 0.01)
+                    Transform.translate(
+                      offset: Offset(0, outTranslateY),
+                      child: Opacity(
+                        opacity: outOpacity,
                         child: ImageFiltered(
                           imageFilter: ImageFilter.blur(
                             sigmaX: outBlur <= 0.01 ? 0.0 : outBlur,
@@ -1171,29 +1207,19 @@ class _AppleAnimatedKeywordState extends State<_AppleAnimatedKeyword>
                           ),
                           child: Text(
                             widget.keywords[_currentIndex],
-                            style: GoogleFonts.newsreader(
-                              fontSize: widget.fontSize,
-                              fontWeight: FontWeight.w500,
-                              color: LandingTheme.antiqueGold,
-                              letterSpacing: -0.7,
-                              height: 1.08,
-                            ),
+                            softWrap: true,
+                            style: baseStyle,
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
 
-              // Incoming word with soft settling & subtle platinum reflection
-              if (inOpacity > 0.01)
-                Transform.translate(
-                  offset: Offset(0, inTranslateY),
-                  child: Opacity(
-                    opacity: inOpacity,
-                    child: ClipRect(
-                      clipBehavior: Clip.antiAlias,
-                      child: IntrinsicWidth(
+                  // Incoming word with soft settling & subtle gold shimmer
+                  if (inOpacity > 0.01)
+                    Transform.translate(
+                      offset: Offset(0, inTranslateY),
+                      child: Opacity(
+                        opacity: inOpacity,
                         child: ImageFiltered(
                           imageFilter: ImageFilter.blur(
                             sigmaX: inBlur <= 0.01 ? 0.0 : inBlur,
@@ -1223,24 +1249,19 @@ class _AppleAnimatedKeywordState extends State<_AppleAnimatedKeyword>
                             },
                             child: Text(
                               widget.keywords[_nextIndex],
-                              style: GoogleFonts.newsreader(
-                                fontSize: widget.fontSize,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.white,
-                                letterSpacing: -0.7,
-                                height: 1.08,
-                              ),
+                              softWrap: true,
+                              style: baseStyle.copyWith(color: Colors.white),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
+                ],
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
