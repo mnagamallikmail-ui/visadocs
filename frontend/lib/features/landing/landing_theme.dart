@@ -41,40 +41,45 @@ class LandingTheme {
     return width >= tabletBreakpoint;
   }
 
-  // ── Pure White & Monochromatic Pearl Foundation ────────────────────────────
-  static const Color primaryBg = Color(0xFFFFFFFF); // Pure White Base
-  static const Color secondaryBg = Color(0xFFF8FAFC); // Pearl Slate Ambient
-  static const Color tertiaryBg = Color(0xFFEEF2F7); // Light Platinum Tint
-  static const Color ambientPearl = Color(0xFFF1F5F9); // Soft Architectural Mists
+  // ── Executive Editorial Alabaster, Obsidian Navy & Antique Gold Palette ────
+  static const Color primaryBg = Color(0xFFFAF9F5); // Soft Warm Alabaster Canvas
+  static const Color headerBg = Color(0xFFFAF9F5); // Soft Warm Alabaster Header
+  static const Color headerBorder = Color(0xFFEAE6DC); // Subtle Header/Metrics Divider
+  static const Color secondaryBg = Color(0xFFFFFFFF); // Pure White Surface
+  static const Color tertiaryBg = Color(0xFFF5F3EC); // Warm Stone Tint
+  static const Color ambientPearl = Color(0xFFFAF9F5); // Soft Warm Alabaster
 
-  // ── Apple Vision Pro Crystal & Frosted Glass Materials ─────────────────────
-  static const Color surfaceGlass = Color(0xA6FFFFFF); // rgba(255,255,255,0.65) - Liquid Glass
-  static const Color surfaceGlassDense = Color(0xF2FFFFFF); // rgba(255,255,255,0.95) - High Clarity
-  static const Color surfaceGlassUltra = Color(0xFAFFFFFF); // rgba(255,255,255,0.98) - Frosted Crystal
-  static const Color surfaceGlassLight = Color(0x59FFFFFF); // rgba(255,255,255,0.35) - Spatial Float
+  // ── Card & Surface Materials ───────────────────────────────────────────────
+  static const Color surfaceGlass = Color(0xFFFFFFFF); // Pure White
+  static const Color surfaceGlassDense = Color(0xFFFFFFFF); // Pure White
+  static const Color surfaceGlassUltra = Color(0xFFFFFFFF); // Pure White
+  static const Color surfaceGlassLight = Color(0xCCFAF9F5); // Warm Alabaster Tint
 
-  // ── Architectural Platinum & Graphite Material Palette ─────────────────────
-  static const Color primaryAccent = Color(0xFF111827); // Deep Graphite / Charcoal
-  static const Color brandGreen = Color(0xFF005C5C); // Solid Deep Teal / Institutional Brand Green
-  static const Color brandTeal = brandGreen; // Institutional Brand Teal Alias
-  static const Color secondaryAccent = Color(0xFF334155); // Slate Graphite
-  static const Color platinumHighlight = Color(0xFFE2E8F0); // Polished Platinum
-  static const Color pearlWhite = Color(0xFFF8FAFC); // Pearl White
-  static const Color softGraphite = Color(0xFF64748B); // Soft Architectural Graphite
-  static const Color accentSubtle = Color(0xFFF1F5F9); // Crisp Platinum Backing
+  // ── Deep Obsidian Navy & Brushed Antique Gold Accent Palette ───────────────
+  static const Color obsidianNavy = Color(0xFF0F172A); // Deep Obsidian Navy
+  static const Color antiqueGold = Color(0xFF9A7B3E); // Brushed Antique Gold
+  static const Color primaryAccent = obsidianNavy; // Primary Ink / Buttons
+  static const Color brandGreen = Color(0xFF005C5C); // Preserved for non-hero legacy sections
+  static const Color brandTeal = antiqueGold; // Editorial Accent Alias
+  static const Color secondaryAccent = Color(0xFF334155); // Nav / Pill Text Slate
+  static const Color platinumHighlight = Color(0xFFE5E0D5); // Soft Stone
+  static const Color pearlWhite = Color(0xFFFFFFFF); // Pure White
+  static const Color softGraphite = Color(0xFF475569); // Muted Slate Charcoal
+  static const Color accentSubtle = Color(0xFFF5F3EC); // Soft Warm Stone Backing
 
-  // ── Crystal Edge & Specular Borders ────────────────────────────────────────
-  static const Color hairlineBorder = Color(0x33CBD5E1); // Delicate Platinum Hairline
-  static const Color glassBorderTop = Color(0xF2FFFFFF); // Specular Top Highlight (95% White)
-  static const Color glassBorderBottom = Color(0x2994A3B8); // Subtle Shadow Catch
-  static const Color borderHover = Color(0x8094A3B8); // Platinum active rim
-  static const Color borderActive = Color(0xFF111827); // Deep Charcoal Focus
+  // ── Soft Stone Borders & Dividers ──────────────────────────────────────────
+  static const Color hairlineBorder = Color(0xFFE5E0D5); // Soft Stone
+  static const Color pillBorder = Color(0xFFE2DDD2); // Credential Pill / WA Border
+  static const Color glassBorderTop = Color(0xFFE5E0D5);
+  static const Color glassBorderBottom = Color(0xFFEAE6DC);
+  static const Color borderHover = Color(0xFF9A7B3E);
+  static const Color borderActive = obsidianNavy;
 
-  // ── High-Contrast Luxury Typography ────────────────────────────────────────
-  static const Color textPrimary = Color(0xFF111827); // Deepest Charcoal Slate
-  static const Color textSecondary = Color(0xFF64748B); // Soft Graphite Grey
-  static const Color textMuted = Color(0xFF94A3B8); // Subdued Caption Grey
-  static const Color textTertiary = Color(0xFFCBD5E1); // Micro Annotation Platinum
+  // ── High-Contrast Executive Editorial Typography Colors ────────────────────
+  static const Color textPrimary = obsidianNavy; // Deep Obsidian Navy
+  static const Color textSecondary = Color(0xFF475569); // Muted Slate Charcoal
+  static const Color textMuted = Color(0xFF64748B); // Eyebrow / Subtle Meta
+  static const Color textTertiary = Color(0xFFCBD5E1);
 
   // ── Platinum & Specular Editorial Gradients ────────────────────────────────
   static const LinearGradient platinumButtonGradient = LinearGradient(

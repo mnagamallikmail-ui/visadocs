@@ -156,16 +156,16 @@ class MicroReassuranceStrip extends StatelessWidget {
             const Icon(
               Icons.check_circle_rounded,
               size: 13,
-              color: LandingTheme.brandGreen,
+              color: LandingTheme.antiqueGold,
             ),
             const SizedBox(width: 5),
             Text(
               item,
-              style: GoogleFonts.montserrat(
+              style: GoogleFonts.inter(
                 fontSize: isCompact ? 11.0 : 12.0,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: LandingTheme.textSecondary,
-                letterSpacing: -0.1,
+                letterSpacing: 0.0,
               ),
             ),
           ],
@@ -186,19 +186,27 @@ class HeroMicroProofStrip extends StatelessWidget {
     final double metricSize = isCompact ? 11.5 : 12.5;
     final double labelSize = isCompact ? 10.5 : 11.5;
 
-    return Wrap(
-      spacing: isCompact ? 8 : 10,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        _metricItem('₹2,00,000+ Cr', 'Assessed', metricSize, labelSize),
-        _divider(),
-        _metricItem('23+ Years', 'Practice', metricSize, labelSize),
-        _divider(),
-        _metricItem('12,000+', 'Assignments', metricSize, labelSize),
-        _divider(),
-        _metricItem('Pan-India', 'Coverage', metricSize, labelSize),
-      ],
+    return Container(
+      padding: const EdgeInsets.only(top: 18),
+      decoration: const BoxDecoration(
+        border: Border(
+          top: BorderSide(color: LandingTheme.headerBorder, width: 1.0),
+        ),
+      ),
+      child: Wrap(
+        spacing: isCompact ? 12 : 16,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _metricItem('₹2,00,000+ Cr', 'Assessed', metricSize, labelSize),
+          _divider(),
+          _metricItem('23+ Years', 'Practice', metricSize, labelSize),
+          _divider(),
+          _metricItem('12,000+', 'Assignments', metricSize, labelSize),
+          _divider(),
+          _metricItem('Pan-India', 'Coverage', metricSize, labelSize),
+        ],
+      ),
     );
   }
 
@@ -208,17 +216,17 @@ class HeroMicroProofStrip extends StatelessWidget {
       children: [
         Text(
           metric,
-          style: GoogleFonts.montserrat(
+          style: GoogleFonts.inter(
             fontSize: metricSize,
-            fontWeight: FontWeight.w800,
-            color: LandingTheme.textPrimary,
+            fontWeight: FontWeight.w700,
+            color: LandingTheme.obsidianNavy,
             letterSpacing: -0.2,
           ),
         ),
-        const SizedBox(width: 3.5),
+        const SizedBox(width: 4),
         Text(
           label,
-          style: GoogleFonts.montserrat(
+          style: GoogleFonts.inter(
             fontSize: labelSize,
             fontWeight: FontWeight.w500,
             color: LandingTheme.textSecondary,
@@ -232,8 +240,8 @@ class HeroMicroProofStrip extends StatelessWidget {
   Widget _divider() {
     return Container(
       width: 1,
-      height: 10,
-      color: const Color(0x3394A3B8),
+      height: 12,
+      color: LandingTheme.hairlineBorder,
     );
   }
 }
@@ -264,197 +272,143 @@ class LandingHeader extends StatelessWidget {
     final double horizontalPadding = isDesktop ? (screenW < 1440 ? 40 : 60) : 20;
     final double linkSpacing = screenW >= LandingTheme.wideDesktopBreakpoint ? 30.0 : (screenW < 1320 ? 14.0 : 20.0);
 
-    return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: horizontalPadding,
-        vertical: isScrolled ? 12 : 20,
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: LandingTheme.headerBg,
+        border: Border(
+          bottom: BorderSide(color: LandingTheme.headerBorder, width: 1.0),
+        ),
       ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: LandingTheme.maxContentWidth),
           child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(100),
-              boxShadow: isScrolled
-                  ? const [
-                      BoxShadow(
-                        color: Color(0x0F0F172A),
-                        blurRadius: 30,
-                        offset: Offset(0, 10),
-                      ),
-                    ]
-                  : const [
-                      BoxShadow(
-                        color: Color(0x080F172A),
-                        blurRadius: 20,
-                        offset: Offset(0, 4),
-                      ),
-                    ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(100),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-                child: Container(
-                  height: 68,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  decoration: BoxDecoration(
-                    color: isScrolled
-                        ? const Color(0xEBFFFFFF)
-                        : const Color(0xC7FFFFFF),
-                    borderRadius: BorderRadius.circular(100),
-                    border: Border.all(
-                      color: const Color(0xF2FFFFFF),
-                      width: 1.2,
-                    ),
-                  ),
+            height: isScrolled ? 68 : 76,
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+            child: Row(
+              children: [
+                // Brand Logo Monogram (Circular Deep Obsidian Navy + White Serif "PV")
+                GestureDetector(
+                  onTap: () => context.go('/'),
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Brand Logo Monogram (Polished Obsidian & Platinum)
-                      GestureDetector(
-                        onTap: () => context.go('/'),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: LandingTheme.brandGreen,
-                                borderRadius: BorderRadius.circular(9),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x200F172A),
-                                    blurRadius: 8,
-                                    offset: Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: const Center(
-                                child: Text(
-                                  'PV',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ),
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: const BoxDecoration(
+                          color: LandingTheme.obsidianNavy,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: Text(
+                            'PV',
+                            style: GoogleFonts.newsreader(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.4,
                             ),
-                            const SizedBox(width: 12),
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Pro Valuer',
-                                  style: GoogleFonts.montserrat(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    color: LandingTheme.textPrimary,
-                                    letterSpacing: -0.4,
-                                  ),
-                                ),
-                                if (isDesktop)
-                                  Text(
-                                    'Professional Valuation & Engineering Services',
-                                    style: GoogleFonts.montserrat(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      color: LandingTheme.brandTeal,
-                                      letterSpacing: 0.1,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
+                          ),
                         ),
                       ),
-
-                      const Spacer(),
-
-                      // Desktop Navigation Items
-                      if (isDesktop) ...[
-                        _HeaderLink(label: 'Services', onTap: () => onNavigate?.call('services')),
-                        SizedBox(width: linkSpacing),
-                        _HeaderLink(label: 'Why Pro Valuer', onTap: () => onNavigate?.call('why-pro-valuer')),
-                        SizedBox(width: linkSpacing),
-                        _HeaderLink(label: 'Methodology', onTap: () => onNavigate?.call('process')),
-                        SizedBox(width: linkSpacing),
-                        _HeaderLink(label: 'Credentials', onTap: () => onNavigate?.call('credentials')),
-                        SizedBox(width: linkSpacing),
-
-                        // Compact Desktop Phone Pill (Enterprise Advisory Desk)
-                        const _HeaderPhonePill(),
-                        const SizedBox(width: 8),
-
-                        // Compact Client Login Icon Button (Secondary Action)
-                        const _HeaderClientLoginButton(),
-                        const SizedBox(width: 10),
-
-                        // Request Valuation Report Button (Obsidian & Platinum)
-                        GestureDetector(
-                          onTap: () => CommercialIntakeModal.show(context),
-                          child: Container(
-                            height: 40,
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: LandingTheme.brandGreen,
-                              borderRadius: BorderRadius.circular(100),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: LandingTheme.brandGreen.withValues(alpha: 0.18),
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Request Proposal →',
-                                  style: GoogleFonts.montserrat(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                const Icon(Icons.arrow_forward_rounded, size: 14, color: Colors.white),
-                              ],
+                      const SizedBox(width: 12),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Pro Valuer',
+                            style: GoogleFonts.newsreader(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w600,
+                              color: LandingTheme.obsidianNavy,
+                              letterSpacing: -0.2,
                             ),
                           ),
-                        ),
-                      ] else ...[
-                        // Option B: Compact Client Login Action Button (44x44 minimum touch target)
-                        IconButton(
-                          onPressed: () => context.go('/login'),
-                          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                          padding: EdgeInsets.zero,
-                          tooltip: 'Client Portal',
-                          icon: const Icon(
-                            Icons.lock_outline_rounded,
-                            color: LandingTheme.textPrimary,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        // Mobile Menu Icon
-                        IconButton(
-                          onPressed: onMenuTap,
-                          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                          padding: EdgeInsets.zero,
-                          icon: const Icon(Icons.menu_rounded, color: LandingTheme.textPrimary, size: 24),
-                        ),
-                      ],
+                          if (isDesktop)
+                            Text(
+                              'Professional Valuation & Engineering Services',
+                              style: GoogleFonts.inter(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
+                                color: LandingTheme.textSecondary,
+                                letterSpacing: 0.1,
+                              ),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
-              ),
+
+                const Spacer(),
+
+                // Desktop Navigation Items
+                if (isDesktop) ...[
+                  _HeaderLink(label: 'Services', onTap: () => onNavigate?.call('services')),
+                  SizedBox(width: linkSpacing),
+                  _HeaderLink(label: 'Why Pro Valuer', onTap: () => onNavigate?.call('why-pro-valuer')),
+                  SizedBox(width: linkSpacing),
+                  _HeaderLink(label: 'Methodology', onTap: () => onNavigate?.call('process')),
+                  SizedBox(width: linkSpacing),
+                  _HeaderLink(label: 'Credentials', onTap: () => onNavigate?.call('credentials')),
+                  SizedBox(width: linkSpacing),
+
+                  // Inline Phone Link (Antique Gold Icon, no heavy box)
+                  const _HeaderPhonePill(),
+                  const SizedBox(width: 14),
+
+                  // Inline Client Portal Link (Antique Gold Icon, no heavy box)
+                  const _HeaderClientLoginButton(),
+                  const SizedBox(width: 16),
+
+                  // Request Proposal Button (Solid Deep Obsidian Navy Pill)
+                  GestureDetector(
+                    onTap: () => CommercialIntakeModal.show(context),
+                    child: Container(
+                      height: 40,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: LandingTheme.obsidianNavy,
+                        borderRadius: BorderRadius.circular(100),
+                      ),
+                      child: Text(
+                        'Request Proposal →',
+                        style: GoogleFonts.inter(
+                          fontSize: 13.0,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                          letterSpacing: -0.1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ] else ...[
+                  // Option B: Compact Client Login Action Button (44x44 minimum touch target)
+                  IconButton(
+                    onPressed: () => context.go('/login'),
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    padding: EdgeInsets.zero,
+                    tooltip: 'Client Portal',
+                    icon: const Icon(
+                      Icons.lock_outline_rounded,
+                      color: LandingTheme.obsidianNavy,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  // Mobile Menu Icon
+                  IconButton(
+                    onPressed: onMenuTap,
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.menu_rounded, color: LandingTheme.obsidianNavy, size: 24),
+                  ),
+                ],
+              ],
             ),
           ),
         ),
@@ -495,36 +449,25 @@ class _HeaderPhonePillState extends State<_HeaderPhonePill> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: _isHovered
-                ? LandingTheme.brandGreen.withValues(alpha: 0.08)
-                : const Color(0x08005C5C),
-            borderRadius: BorderRadius.circular(100),
-            border: Border.all(
-              color: _isHovered
-                  ? LandingTheme.brandGreen.withValues(alpha: 0.45)
-                  : LandingTheme.brandGreen.withValues(alpha: 0.22),
-              width: 1.0,
-            ),
-          ),
+          color: Colors.transparent,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               const FaIcon(
                 FontAwesomeIcons.phone,
                 size: 11,
-                color: LandingTheme.brandGreen,
+                color: LandingTheme.antiqueGold,
               ),
               const SizedBox(width: 6),
               Text(
                 '+91 85008 80333',
-                style: GoogleFonts.montserrat(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: LandingTheme.brandGreen,
-                  letterSpacing: -0.2,
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: _isHovered ? LandingTheme.obsidianNavy : LandingTheme.secondaryAccent,
+                  letterSpacing: -0.1,
                 ),
               ),
             ],
@@ -557,32 +500,25 @@ class _HeaderClientLoginButtonState extends State<_HeaderClientLoginButton> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: _isHovered ? const Color(0x0F2563EB) : Colors.transparent,
-            borderRadius: BorderRadius.circular(100),
-            border: Border.all(
-              color: _isHovered ? const Color(0xFF2563EB) : const Color(0x33CBD5E1),
-              width: 1.1,
-            ),
-          ),
+          color: Colors.transparent,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              const Icon(
                 Icons.lock_outline_rounded,
                 size: 14,
-                color: _isHovered ? const Color(0xFF2563EB) : LandingTheme.textPrimary,
+                color: LandingTheme.antiqueGold,
               ),
               const SizedBox(width: 6),
               Text(
                 'Client Portal',
-                style: GoogleFonts.montserrat(
+                style: GoogleFonts.inter(
                   fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: _isHovered ? const Color(0xFF2563EB) : LandingTheme.textPrimary,
-                  letterSpacing: -0.2,
+                  fontWeight: FontWeight.w500,
+                  color: _isHovered ? LandingTheme.obsidianNavy : LandingTheme.secondaryAccent,
+                  letterSpacing: -0.1,
                 ),
               ),
             ],
@@ -605,11 +541,11 @@ class _HeaderLink extends StatelessWidget {
       onTap: onTap,
       child: Text(
         label,
-        style: GoogleFonts.montserrat(
-          fontSize: 14,
+        style: GoogleFonts.inter(
+          fontSize: 13.5,
           fontWeight: FontWeight.w500,
-          color: LandingTheme.textSecondary,
-          letterSpacing: -0.2,
+          color: LandingTheme.secondaryAccent,
+          letterSpacing: -0.1,
         ),
       ),
     );
@@ -664,23 +600,13 @@ class _HeroSectionState extends State<HeroSection> {
       width: double.infinity,
       constraints: targetMinH != null ? BoxConstraints(minHeight: targetMinH) : null,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        gradient: RadialGradient(
-          center: Alignment(0.6, -0.3),
-          radius: 1.3,
-          colors: [
-            Color(0xFFF8FAFC),
-            Color(0xFFFFFFFF),
-          ],
-        ),
-      ),
+      color: LandingTheme.primaryBg,
       child: Padding(
         padding: EdgeInsets.only(
           left: isDesktop ? (isCompactDesktop ? 40 : 60) : (screenW < 360 ? 14 : (screenW < 400 ? 18 : 24)),
           right: isDesktop ? (isCompactDesktop ? 40 : 60) : (screenW < 360 ? 14 : (screenW < 400 ? 18 : 24)),
-          top: isDesktop ? (isCompactDesktop ? 48 : 60) : 56,
-          bottom: isDesktop ? (isCompactDesktop ? 28 : 36) : 28,
+          top: isDesktop ? (isCompactDesktop ? 96 : 112) : 92,
+          bottom: isDesktop ? (isCompactDesktop ? 44 : 56) : 36,
         ),
         child: Center(
           child: ConstrainedBox(
@@ -733,117 +659,100 @@ class _HeroSectionState extends State<HeroSection> {
   }
 
   Widget _buildLeftHeroContent(double screenW, double screenH, bool isDesktop, bool isTablet, bool isCompactDesktop) {
-    // Fluid responsive typography scaling with sensible clamps to prevent compression
+    // Editorial serif typography scaling with generous breathing room
     final double headlineSize = isDesktop
-        ? (isCompactDesktop ? (screenW * 0.026).clamp(32.0, 38.0) : (screenW * 0.030).clamp(36.0, 44.0))
-        : (isTablet ? 36.0 : 28.0);
+        ? (isCompactDesktop ? (screenW * 0.032).clamp(38.0, 46.0) : (screenW * 0.036).clamp(44.0, 56.0))
+        : (isTablet ? 40.0 : 32.0);
 
     final double keywordSize = isDesktop
-        ? (isCompactDesktop ? (screenW * 0.028).clamp(30.0, 38.0) : (screenW * 0.032).clamp(36.0, 46.0))
-        : (isTablet ? 30.0 : 24.0);
+        ? (isCompactDesktop ? (screenW * 0.032).clamp(34.0, 44.0) : (screenW * 0.036).clamp(40.0, 52.0))
+        : (isTablet ? 34.0 : 28.0);
 
     final double bodySize = isCompactDesktop
         ? 14.5
-        : (isDesktop ? 16.0 : 14.0);
+        : (isDesktop ? 15.5 : 14.0);
 
-    // Compact Vertical Rhythm for above-the-fold CTA visibility
-    const double gapEyebrowToHeadline = 18.0;
-    const double gapHeadlineToFor = 10.0;
-    const double gapForToKeyword = 8.0;
-    const double gapKeywordToDesc = 16.0;
-    const double gapBodyToBadges = 16.0;
-    const double gapBadgesToCta = 20.0;
+    // Executive Editorial Vertical Rhythm
+    const double gapEyebrowToHeadline = 20.0;
+    const double gapHeadlineToFor = 12.0;
+    const double gapForToKeyword = 6.0;
+    const double gapKeywordToDesc = 20.0;
+    const double gapBodyToBadges = 20.0;
+    const double gapBadgesToCta = 26.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // 1. IBBI REGISTERED VALUERS (Eyebrow Badge)
-        Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: isCompactDesktop ? 14 : 16,
-            vertical: isCompactDesktop ? 6 : 8,
-          ),
-          decoration: BoxDecoration(
-            color: LandingTheme.pearlWhite,
-            borderRadius: BorderRadius.circular(100),
-            border: Border.all(color: const Color(0xE2E8F0CC), width: 1.0),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0A0F172A),
-                blurRadius: 10,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.verified_rounded, size: 14, color: LandingTheme.primaryAccent),
-              const SizedBox(width: 8),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'PROFESSIONAL VALUATION & ENGINEERING SERVICES • EST. 2001',
-                    style: GoogleFonts.montserrat(
-                      fontSize: isCompactDesktop ? 9.5 : 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: LandingTheme.textPrimary,
-                      letterSpacing: isCompactDesktop ? 0.8 : 1.0,
-                    ),
-                    maxLines: 1,
-                    softWrap: false,
+        // 1. Crisp Uppercase Eyebrow Label (tracking-widest, 12px, #64748B)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.verified_rounded, size: 13, color: LandingTheme.antiqueGold),
+            const SizedBox(width: 8),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'PROFESSIONAL VALUATION & ENGINEERING SERVICES',
+                  style: GoogleFonts.inter(
+                    fontSize: isCompactDesktop ? 10.5 : 12.0,
+                    fontWeight: FontWeight.w600,
+                    color: LandingTheme.textMuted,
+                    letterSpacing: 1.8,
                   ),
+                  maxLines: 1,
+                  softWrap: false,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
 
-        // [18px spacing]
+        // [20px spacing]
         const SizedBox(height: gapEyebrowToHeadline),
 
-        // 2. Independent Valuation (Two-line wrapped headline stability across all desktop resolutions)
+        // 2. Main Headline — Editorial Serif (Newsreader, tight leading 1.08, Deep Obsidian Navy)
         Text(
           'Statutory Valuation & Advisory Practice',
           maxLines: 2,
           softWrap: true,
-          style: GoogleFonts.montserrat(
+          style: GoogleFonts.newsreader(
             fontSize: headlineSize,
-            fontWeight: FontWeight.w800,
-            color: LandingTheme.textPrimary,
-            letterSpacing: -1.8,
-            height: 1.15,
+            fontWeight: FontWeight.w500,
+            color: LandingTheme.obsidianNavy,
+            letterSpacing: -0.9,
+            height: 1.08,
           ),
         ),
 
-        // [10px spacing]
+        // [12px spacing]
         const SizedBox(height: gapHeadlineToFor),
 
         // 3. For
         Text(
           'For',
-          style: GoogleFonts.montserrat(
-            fontSize: isCompactDesktop ? 20.0 : 24.0,
-            fontWeight: FontWeight.w500,
-            color: const Color(0xFF64748B),
-            letterSpacing: -0.5,
+          style: GoogleFonts.newsreader(
+            fontSize: isCompactDesktop ? 22.0 : 26.0,
+            fontWeight: FontWeight.w400,
+            fontStyle: FontStyle.italic,
+            color: LandingTheme.textSecondary,
+            letterSpacing: -0.2,
           ),
         ),
 
-        // [8px spacing]
+        // [6px spacing]
         const SizedBox(height: gapForToKeyword),
 
-        // 4. Animated Service Keyword (Apple-quality blur, rise, sharpen & sweep)
+        // 4. Animated Service Keyword (Editorial Serif, Brushed Antique Gold)
         _AppleAnimatedKeyword(
           keywords: _keywords,
           fontSize: keywordSize,
         ),
 
-        // [16px spacing]
+        // [20px spacing]
         const SizedBox(height: gapKeywordToDesc),
 
         // 5. Supporting Paragraph
@@ -855,12 +764,12 @@ class _HeroSectionState extends State<HeroSection> {
             children: [
               Text(
                 'Independent statutory valuations and chartered engineering advisory across Industrial Assets, Plant & Machinery, Financial Securities, Real Estate, and Global Visa Solvency. Defensible, dispute-tested reports prepared under IBBI, Companies Act, Income Tax Rule 11UA, and international valuation standards for banks, corporates, and global mobility.',
-                style: GoogleFonts.montserrat(
+                style: GoogleFonts.inter(
                   fontSize: bodySize,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w400,
                   color: LandingTheme.textSecondary,
-                  letterSpacing: -0.2,
-                  height: 1.6,
+                  letterSpacing: -0.1,
+                  height: 1.65,
                 ),
               ),
               const SizedBox(height: gapBodyToBadges),
@@ -872,7 +781,7 @@ class _HeroSectionState extends State<HeroSection> {
                   _buildGovtApprovedBadge(isCompactDesktop),
                   _buildTrustBadge(Icons.verified_user_outlined, 'IBBI Registered Valuers • Sec 247', isCompactDesktop),
                   _buildTrustBadge(Icons.engineering_outlined, 'Chartered Engineers (IEI)', isCompactDesktop),
-                  _buildTrustBadge(Icons.assignment_turned_in_outlined, 'Accepted by 45+ Banks & High Courts', isCompactDesktop),
+                  _buildTrustBadge(Icons.assignment_turned_in_outlined, 'Accepted by Banks & Courts', isCompactDesktop),
                 ],
               ),
             ],
@@ -904,13 +813,13 @@ class _HeroSectionState extends State<HeroSection> {
             ],
           ),
 
-        // CTA Reassurance Strip
-        const SizedBox(height: 14),
-        MicroReassuranceStrip(isCompact: isCompactDesktop),
-
-        // Hero Micro-Proof Strip
-        const SizedBox(height: 10),
+        // Bottom Trust Metrics Bar (separated by thin 1px #EAE6DC divider)
+        const SizedBox(height: 24),
         HeroMicroProofStrip(isCompact: isCompactDesktop),
+
+        // Small Antique Gold Checkmarks below metrics
+        const SizedBox(height: 12),
+        MicroReassuranceStrip(isCompact: isCompactDesktop),
       ],
     );
   }
@@ -918,27 +827,27 @@ class _HeroSectionState extends State<HeroSection> {
   Widget _buildTrustBadge(IconData icon, String text, [bool isCompact = false]) {
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: 12,
+        horizontal: 11,
         vertical: 6,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(100),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: LandingTheme.pillBorder, width: 1.0),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: LandingTheme.primaryAccent),
-          const SizedBox(width: 5),
+          Icon(icon, size: 13, color: LandingTheme.antiqueGold),
+          const SizedBox(width: 6),
           Flexible(
             child: Text(
               text,
-              style: GoogleFonts.montserrat(
+              style: GoogleFonts.inter(
                 fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: LandingTheme.textPrimary,
-                letterSpacing: 0.3,
+                fontWeight: FontWeight.w500,
+                color: LandingTheme.secondaryAccent,
+                letterSpacing: 0.0,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -949,38 +858,35 @@ class _HeroSectionState extends State<HeroSection> {
     );
   }
 
-  /// Dedicated Government Approved Valuers badge — Tier 2 authority signal.
-  /// Standardized footprint with subtle brand green tint (#005C5C @ 7%) and border.
+  /// Dedicated Government Approved Valuers badge — Executive editorial low-profile pill.
   Widget _buildGovtApprovedBadge([bool isCompact = false]) {
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: 12,
+        horizontal: 11,
         vertical: 6,
       ),
       decoration: BoxDecoration(
-        color: LandingTheme.brandGreen.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(100),
-        border: Border.all(
-          color: LandingTheme.brandGreen.withValues(alpha: 0.35),
-        ),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: LandingTheme.pillBorder, width: 1.0),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(
             Icons.verified_rounded,
-            size: 14,
-            color: LandingTheme.brandGreen,
+            size: 13,
+            color: LandingTheme.antiqueGold,
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 6),
           Flexible(
             child: Text(
               'CBDT Approved Valuers • Sec 34AB',
-              style: GoogleFonts.montserrat(
+              style: GoogleFonts.inter(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                color: LandingTheme.brandGreen,
-                letterSpacing: 0.3,
+                color: LandingTheme.secondaryAccent,
+                letterSpacing: 0.0,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -1015,40 +921,34 @@ class _HeroPrimaryButtonState extends State<_HeroPrimaryButton> {
       child: GestureDetector(
         onTap: () => CommercialIntakeModal.show(context),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: const Duration(milliseconds: 160),
           height: 48,
+          transform: _isHovered ? Matrix4.translationValues(0, -2, 0) : Matrix4.identity(),
           padding: EdgeInsets.symmetric(
             horizontal: widget.isCompact ? 24 : 28,
           ),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: _isHovered ? const Color(0xFF004747) : LandingTheme.brandGreen,
+            color: _isHovered ? const Color(0xFF1E293B) : LandingTheme.obsidianNavy,
             borderRadius: BorderRadius.circular(100),
             boxShadow: [
               BoxShadow(
-                color: LandingTheme.brandGreen.withValues(alpha: _isHovered ? 0.32 : 0.20),
-                blurRadius: _isHovered ? 24 : 18,
-                offset: Offset(0, _isHovered ? 8 : 5),
+                color: const Color(0xFF0F172A).withValues(alpha: _isHovered ? 0.26 : 0.14),
+                blurRadius: _isHovered ? 22 : 14,
+                offset: Offset(0, _isHovered ? 8 : 4),
               ),
             ],
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Request Proposal →',
-                  style: GoogleFonts.montserrat(
-                    fontSize: widget.isCompact ? 13.5 : 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(Icons.arrow_forward_rounded, size: 15, color: Colors.white),
-              ],
+            child: Text(
+              'Request Proposal →',
+              style: GoogleFonts.inter(
+                fontSize: widget.isCompact ? 13.5 : 14.5,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+                letterSpacing: -0.1,
+              ),
             ),
           ),
         ),
@@ -1092,19 +992,10 @@ class _HeroPhonePillState extends State<_HeroPhonePill> {
           duration: const Duration(milliseconds: 150),
           height: 48,
           padding: EdgeInsets.symmetric(
-            horizontal: widget.isCompact ? 20 : 24,
+            horizontal: widget.isCompact ? 8 : 10,
           ),
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: LandingTheme.brandGreen.withValues(alpha: _isHovered ? 0.5 : 0.3),
-              width: 1,
-            ),
-            borderRadius: BorderRadius.circular(100),
-            color: _isHovered
-                ? LandingTheme.brandGreen.withValues(alpha: 0.08)
-                : Colors.transparent,
-          ),
+          color: Colors.transparent,
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(
@@ -1112,18 +1003,24 @@ class _HeroPhonePillState extends State<_HeroPhonePill> {
               children: [
                 const FaIcon(
                   FontAwesomeIcons.phone,
-                  color: LandingTheme.brandGreen,
-                  size: 15,
+                  color: LandingTheme.antiqueGold,
+                  size: 13,
                 ),
                 const SizedBox(width: 8),
                 Text(
                   'Talk to a Valuation Expert',
-                  style: GoogleFonts.montserrat(
+                  style: GoogleFonts.inter(
                     fontSize: widget.isCompact ? 13.5 : 14.5,
                     fontWeight: FontWeight.w600,
-                    color: LandingTheme.brandGreen,
-                    letterSpacing: -0.2,
+                    color: _isHovered ? LandingTheme.obsidianNavy : LandingTheme.antiqueGold,
+                    letterSpacing: -0.1,
                   ),
+                ),
+                const SizedBox(width: 5),
+                Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 14,
+                  color: _isHovered ? LandingTheme.obsidianNavy : LandingTheme.antiqueGold,
                 ),
               ],
             ),
@@ -1224,12 +1121,12 @@ class _AppleAnimatedKeywordState extends State<_AppleAnimatedKeyword>
               alignment: Alignment.centerLeft,
               child: Text(
                 widget.keywords[_currentIndex],
-                style: GoogleFonts.montserrat(
+                style: GoogleFonts.newsreader(
                   fontSize: widget.fontSize,
-                  fontWeight: FontWeight.w800,
-                  color: LandingTheme.brandGreen,
-                  letterSpacing: -1.2,
-                  height: 1.15,
+                  fontWeight: FontWeight.w500,
+                  color: LandingTheme.antiqueGold,
+                  letterSpacing: -0.7,
+                  height: 1.08,
                 ),
               ),
             );
@@ -1274,12 +1171,12 @@ class _AppleAnimatedKeywordState extends State<_AppleAnimatedKeyword>
                           ),
                           child: Text(
                             widget.keywords[_currentIndex],
-                            style: GoogleFonts.montserrat(
+                            style: GoogleFonts.newsreader(
                               fontSize: widget.fontSize,
-                              fontWeight: FontWeight.w800,
-                              color: LandingTheme.brandGreen,
-                              letterSpacing: -1.2,
-                              height: 1.15,
+                              fontWeight: FontWeight.w500,
+                              color: LandingTheme.antiqueGold,
+                              letterSpacing: -0.7,
+                              height: 1.08,
                             ),
                           ),
                         ),
@@ -1316,22 +1213,22 @@ class _AppleAnimatedKeywordState extends State<_AppleAnimatedKeyword>
                                   (sweepCenter + 0.22).clamp(0.0, 1.0),
                                 ],
                                 colors: const [
-                                  LandingTheme.brandGreen,
-                                  Color(0xFFCBD5E1), // Platinum reflection
-                                  Color(0xFFF8FAFC), // Pure platinum highlight
-                                  Color(0xFFCBD5E1), // Platinum reflection
-                                  LandingTheme.brandGreen,
+                                  LandingTheme.antiqueGold,
+                                  Color(0xFFD6C39A), // Soft gold shimmer
+                                  Color(0xFFFAF9F5), // Alabaster highlight
+                                  Color(0xFFD6C39A), // Soft gold shimmer
+                                  LandingTheme.antiqueGold,
                                 ],
                               ).createShader(bounds);
                             },
                             child: Text(
                               widget.keywords[_nextIndex],
-                              style: GoogleFonts.montserrat(
+                              style: GoogleFonts.newsreader(
                                 fontSize: widget.fontSize,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w500,
                                 color: Colors.white,
-                                letterSpacing: -1.2,
-                                height: 1.15,
+                                letterSpacing: -0.7,
+                                height: 1.08,
                               ),
                             ),
                           ),
@@ -1559,24 +1456,8 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // ── Accordion Showcase Deck ─────────────────────────────────────
-              Container(
+              SizedBox(
                 height: containerHeight,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x140F172A),
-                      blurRadius: 36,
-                      offset: Offset(0, 14),
-                    ),
-                    BoxShadow(
-                      color: Color(0x080F172A),
-                      blurRadius: 10,
-                      offset: Offset(0, 4),
-                    ),
-                  ],
-                ),
-                clipBehavior: Clip.antiAlias,
                 child: isHorizontal
                     ? _buildHorizontalAccordion(constraints.maxWidth, containerHeight)
                     : _buildVerticalAccordion(),
@@ -1584,7 +1465,7 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
 
               const SizedBox(height: 2),
 
-              // ── Subdued Minimal Progress Rail ──────────────────────────────
+              // ── Minimal Thin Progress Rail (#E5E0D5 track / #0F172A active) ─
               Row(
                 children: List.generate(_panels.length, (index) {
                   final bool isActive = index == _activeIndex;
@@ -1602,25 +1483,16 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
                           _startAutoRotation();
                         },
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3.0, vertical: 20.0),
+                          padding: const EdgeInsets.symmetric(horizontal: 3.0, vertical: 18.0),
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 350),
                             curve: Curves.easeOutCubic,
-                            height: 3.0,
+                            height: 2.0,
                             decoration: BoxDecoration(
                               color: isActive
-                                  ? LandingTheme.brandGreen
-                                  : const Color(0xFFE2E8F0),
+                                  ? LandingTheme.obsidianNavy
+                                  : LandingTheme.hairlineBorder,
                               borderRadius: BorderRadius.circular(2.0),
-                              boxShadow: isActive
-                                  ? [
-                                      BoxShadow(
-                                        color: LandingTheme.brandGreen.withValues(alpha: 0.4),
-                                        blurRadius: 6,
-                                        offset: const Offset(0, 1),
-                                      ),
-                                    ]
-                                  : null,
                             ),
                           ),
                         ),
@@ -1668,55 +1540,60 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
                   width: width,
                   height: height,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    color: panel.baseColor,
+                    borderRadius: BorderRadius.circular(isActive ? 16 : 12),
+                    color: isActive ? panel.baseColor : const Color(0xFFFFFFFF),
+                    border: isActive
+                        ? null
+                        : Border.all(color: LandingTheme.hairlineBorder, width: 1.0),
+                    boxShadow: isActive
+                        ? const [
+                            BoxShadow(
+                              color: Color(0x140F172A),
+                              blurRadius: 24,
+                              offset: Offset(0, 10),
+                            ),
+                          ]
+                        : null,
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      // Background Image with local WebP & GPU decode constraint
-                      Image.asset(
-                        panel.imageAsset,
-                        cacheWidth: 800,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [panel.baseColor, const Color(0xFF0F172A)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
+                      // Active panel shows full architectural photo; collapsed strips are clean white
+                      if (isActive) ...[
+                        Image.asset(
+                          panel.imageAsset,
+                          cacheWidth: 800,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [panel.baseColor, LandingTheme.obsidianNavy],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-
-                    // Multi-stop Luxurious Scrim Gradient
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: isActive
-                              ? const [0.0, 0.40, 0.70, 1.0]
-                              : const [0.0, 0.50, 1.0],
-                          colors: isActive
-                              ? [
-                                  Colors.black.withValues(alpha: 0.15),
-                                  Colors.black.withValues(alpha: 0.35),
-                                  Colors.black.withValues(alpha: 0.75),
-                                  Colors.black.withValues(alpha: 0.94),
-                                ]
-                              : [
-                                  Colors.black.withValues(alpha: 0.45),
-                                  Colors.black.withValues(alpha: 0.65),
-                                  Colors.black.withValues(alpha: 0.85),
-                                ],
+                        // Bottom dark gradient scrim for crisp white text legibility
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: const [0.0, 0.40, 0.72, 1.0],
+                              colors: [
+                                Colors.black.withValues(alpha: 0.08),
+                                Colors.black.withValues(alpha: 0.18),
+                                Colors.black.withValues(alpha: 0.68),
+                                Colors.black.withValues(alpha: 0.90),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                      ],
 
-                    // Top Indicator: Active Rich Glass Pill vs Inactive Option D Centered Micro-ID
+                    // Top Indicator: Active Rich Glass Pill vs Inactive Clean Light Strip Number
                     if (isActive)
                       Positioned(
                         top: 14,
@@ -1727,12 +1604,12 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
                           children: [
                             Flexible(
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                                 decoration: BoxDecoration(
                                   color: Colors.black.withValues(alpha: 0.35),
                                   borderRadius: BorderRadius.circular(100),
                                   border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.15),
+                                    color: Colors.white.withValues(alpha: 0.20),
                                     width: 0.8,
                                   ),
                                 ),
@@ -1742,17 +1619,17 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
                                     Icon(
                                       panel.icon,
                                       size: 13,
-                                      color: const Color(0xFF5EEAD4),
+                                      color: const Color(0xFFE5C98B),
                                     ),
                                     const SizedBox(width: 6),
                                     Flexible(
                                       child: Text(
                                         panel.category,
-                                        style: GoogleFonts.montserrat(
+                                        style: GoogleFonts.inter(
                                           fontSize: 9.5,
-                                          fontWeight: FontWeight.w700,
+                                          fontWeight: FontWeight.w600,
                                           color: Colors.white,
-                                          letterSpacing: 0.6,
+                                          letterSpacing: 0.7,
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -1765,9 +1642,9 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
                             const SizedBox(width: 6),
                             Text(
                               panel.id,
-                              style: GoogleFonts.montserrat(
+                              style: GoogleFonts.inter(
                                 fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: Colors.white,
                                 letterSpacing: 0.5,
                               ),
@@ -1776,7 +1653,7 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
                         ),
                       )
                     else
-                      // Inactive Option D: Centered Micro-ID & Category Icon (WCAG AA Compliant)
+                      // Inactive Clean Strip: Dark Number at top + subtle icon
                       Positioned(
                         top: 14,
                         left: 0,
@@ -1787,10 +1664,10 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
                             children: [
                               Text(
                                 panel.id,
-                                style: GoogleFonts.montserrat(
+                                style: GoogleFonts.inter(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: Colors.white70,
+                                  color: LandingTheme.obsidianNavy,
                                   letterSpacing: 0.5,
                                 ),
                               ),
@@ -1798,14 +1675,14 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
                               Icon(
                                 panel.icon,
                                 size: 13,
-                                color: Colors.white.withValues(alpha: 0.65),
+                                color: LandingTheme.antiqueGold,
                               ),
                             ],
                           ),
                         ),
                       ),
 
-                    // Active Detailed Content (Calm, Editorial, Maximum Clarity)
+                    // Active Detailed Content (Editorial, Maximum Clarity)
                     if (isActive)
                       Positioned(
                         left: 18,
@@ -1821,12 +1698,12 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
                               // Title
                               Text(
                                 panel.title,
-                                style: GoogleFonts.montserrat(
-                                  fontSize: 21,
-                                  fontWeight: FontWeight.w800,
+                                style: GoogleFonts.newsreader(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w500,
                                   color: Colors.white,
-                                  letterSpacing: -0.5,
-                                  height: 1.15,
+                                  letterSpacing: -0.3,
+                                  height: 1.12,
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -1836,11 +1713,11 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
                                 panel.description,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.montserrat(
+                                style: GoogleFonts.inter(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w400,
-                                  color: const Color(0xFFCBD5E1),
-                                  letterSpacing: -0.1,
+                                  color: const Color(0xFFE2E8F0),
+                                  letterSpacing: 0.0,
                                   height: 1.45,
                                 ),
                               ),
@@ -1849,7 +1726,7 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
                         ),
                       )
                     else
-                      // Inactive Vertical Orientation Cue
+                      // Inactive Vertical Title (Dark Slate on Pure White)
                       Positioned(
                         bottom: 20,
                         left: 0,
@@ -1861,11 +1738,11 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
                               panel.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.montserrat(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white70,
-                                letterSpacing: 0.5,
+                              style: GoogleFonts.inter(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: LandingTheme.secondaryAccent,
+                                letterSpacing: 0.3,
                               ),
                             ),
                           ),
@@ -1898,35 +1775,49 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 520),
               curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-              margin: const EdgeInsets.only(bottom: 4),
+              margin: const EdgeInsets.only(bottom: 6),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                color: panel.baseColor,
+                borderRadius: BorderRadius.circular(isActive ? 16 : 12),
+                color: isActive ? panel.baseColor : const Color(0xFFFFFFFF),
+                border: isActive
+                    ? null
+                    : Border.all(color: LandingTheme.hairlineBorder, width: 1.0),
+                boxShadow: isActive
+                    ? const [
+                        BoxShadow(
+                          color: Color(0x140F172A),
+                          blurRadius: 18,
+                          offset: Offset(0, 6),
+                        ),
+                      ]
+                    : null,
               ),
               clipBehavior: Clip.antiAlias,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.asset(
-                    panel.imageAsset,
-                    cacheWidth: 800,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      color: panel.baseColor,
-                    ),
-                  ),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black.withValues(alpha: 0.35),
-                          Colors.black.withValues(alpha: 0.85),
-                        ],
+                  if (isActive) ...[
+                    Image.asset(
+                      panel.imageAsset,
+                      cacheWidth: 800,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        color: panel.baseColor,
                       ),
                     ),
-                  ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.black.withValues(alpha: 0.20),
+                            Colors.black.withValues(alpha: 0.85),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   Positioned(
                     left: 14,
                     right: 14,
@@ -1935,7 +1826,11 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Icon(panel.icon, size: 16, color: isActive ? const Color(0xFF5EEAD4) : Colors.white70),
+                        Icon(
+                          panel.icon,
+                          size: 15,
+                          color: isActive ? const Color(0xFFE5C98B) : LandingTheme.antiqueGold,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Column(
@@ -1945,11 +1840,17 @@ class _HeroAccordionVisualState extends State<_HeroAccordionVisual> {
                             children: [
                               Text(
                                 panel.title,
-                                style: GoogleFonts.montserrat(
-                                  fontSize: isActive ? 14 : 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
+                                style: isActive
+                                    ? GoogleFonts.newsreader(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w500,
+                                        color: Colors.white,
+                                      )
+                                    : GoogleFonts.inter(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: LandingTheme.secondaryAccent,
+                                      ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),

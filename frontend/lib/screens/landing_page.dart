@@ -167,50 +167,76 @@ class _LandingPageState extends State<LandingPage> {
               },
             ),
           ),
-          // ── Persistent Sticky Floating Action Button ──────────────────────
+          // ── Persistent Minimalist Floating WhatsApp Button ─────────────────
           Positioned(
             bottom: isDesktop ? 32 : 24,
             right: isDesktop ? 32 : 20,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () async {
-                  AnalyticsService.logWhatsAppClicked(
-                    whatsappTarget: 'https://wa.me/918500880333',
-                    serviceType: 'STICKY_FAB',
-                    pageUrl: Uri.base.toString(),
-                  );
-                  final uri = Uri.parse('https://wa.me/918500880333');
-                  if (await canLaunchUrl(uri)) {
-                    await launchUrl(uri, mode: LaunchMode.externalApplication);
-                  }
-                },
-                child: Container(
-                  width: isDesktop ? 58 : 52,
-                  height: isDesktop ? 58 : 52,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF25D366), // Standard WhatsApp Green
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black26,
-                        blurRadius: 12,
-                        offset: Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: FaIcon(
-                      FontAwesomeIcons.whatsapp,
-                      color: Colors.white,
-                      size: isDesktop ? 32 : 28,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            child: _MinimalWhatsAppButton(isDesktop: isDesktop),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _MinimalWhatsAppButton extends StatefulWidget {
+  final bool isDesktop;
+
+  const _MinimalWhatsAppButton({required this.isDesktop});
+
+  @override
+  State<_MinimalWhatsAppButton> createState() => _MinimalWhatsAppButtonState();
+}
+
+class _MinimalWhatsAppButtonState extends State<_MinimalWhatsAppButton> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTap: () async {
+          AnalyticsService.logWhatsAppClicked(
+            whatsappTarget: 'https://wa.me/918500880333',
+            serviceType: 'STICKY_FAB',
+            pageUrl: Uri.base.toString(),
+          );
+          final uri = Uri.parse('https://wa.me/918500880333');
+          if (await canLaunchUrl(uri)) {
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          }
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: widget.isDesktop ? 56 : 50,
+          height: widget.isDesktop ? 56 : 50,
+          transform: _isHovered ? Matrix4.translationValues(0, -2, 0) : Matrix4.identity(),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFFFFF),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: _isHovered ? const Color(0xFF15803D) : LandingTheme.pillBorder,
+              width: 1.0,
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x140F172A),
+                blurRadius: 16,
+                offset: Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Center(
+            child: FaIcon(
+              FontAwesomeIcons.whatsapp,
+              color: _isHovered ? const Color(0xFF15803D) : const Color(0xFF334155),
+              size: widget.isDesktop ? 26 : 23,
+            ),
+          ),
+        ),
       ),
     );
   }
